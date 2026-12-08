@@ -522,8 +522,8 @@ pub struct Boot {
     binding: Mutex<Binding>,
 }
 
-impl core::fmt::Debug for Boot {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+impl ::core::fmt::Debug for Boot {
+    fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         f.debug_struct("Boot")
             .field("settings", &self.settings)
             .field("slot", &self.slot)

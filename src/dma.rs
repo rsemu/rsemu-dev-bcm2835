@@ -126,11 +126,11 @@
 //! BCM2835 errata list (lite engines' ignore bits, the `INTEN` report). No
 //! driver, firmware or emulator source of any licence was consulted.
 
+use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::string::{String, ToString};
 use alloc::sync::{Arc, Weak};
 use alloc::vec::Vec;
-use core::fmt;
 
 use crate::core::device::{Device, DeviceClass, RealizeCtx, ResetKind, SinkPin};
 use crate::core::error::{BusError, Error, Result};

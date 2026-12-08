@@ -105,12 +105,12 @@
 //! Layer Simplified Specification* for what the card answers. No driver,
 //! firmware or emulator source of any licence was consulted.
 
+use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::fmt;
 
 use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
 use crate::core::error::{BusError, Error, Result};

@@ -18,7 +18,7 @@ pub static RASPI0: CatalogEntry = CatalogEntry {
     name: "raspi0",
     summary: "Raspberry Pi Zero: BCM2835, ARM1176JZF-S, booting Linux off an SD card's FAT partition",
     media: &["kernel"],
-    source: include_str!("../../../machines/raspi0.machine"),
+    source: include_str!("../machines/raspi0.machine"),
 };
 
 /// A SeedSigner: the [`RASPI0`] board with the Waveshare 1.3″ LCD HAT on its
@@ -30,7 +30,7 @@ pub static SEEDSIGNER: CatalogEntry = CatalogEntry {
     name: "seedsigner",
     summary: "SeedSigner: a Raspberry Pi Zero with the Waveshare 1.3\" ST7789 joystick HAT",
     media: &["kernel"],
-    source: include_str!("../../../machines/seedsigner.machine"),
+    source: include_str!("../machines/seedsigner.machine"),
 };
 
 /// Add this family's boards, chip templates and built-in images to `c`, and

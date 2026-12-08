@@ -72,10 +72,10 @@
 //! p197 and p198. No Linux driver, firmware or emulator source of any licence
 //! was consulted.
 
+use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::sync::Arc;
-use core::fmt;
 
 use crate::core::device::{Device, DeviceClass, RealizeCtx, ResetKind};
 use crate::core::error::{BusError, Error, Result};

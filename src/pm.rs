@@ -42,12 +42,12 @@
 //! observable behaviour as the Raspberry Pi community describes it. No
 //! driver, firmware or emulator source was consulted (`ROADMAP.md` §1).
 
+use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec;
 use alloc::vec::Vec;
-use core::fmt;
 
 use crate::core::device::{Device, DeviceClass, MachineReset, RealizeCtx, ResetKind};
 use crate::core::error::{BusError, Error, Result};

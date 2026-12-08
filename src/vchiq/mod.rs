@@ -164,14 +164,14 @@
 mod jpeg;
 mod mmal;
 
+use ::core::any::Any;
+use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::collections::VecDeque;
 use alloc::string::String;
 use alloc::sync::{Arc, Weak};
 use alloc::vec;
 use alloc::vec::Vec;
-use core::any::Any;
-use core::fmt;
 
 use crate::core::device::{
     Device, DeviceClass, Export, ExportId, PropertySpec, RealizeCtx, ResetKind,
@@ -828,7 +828,7 @@ impl VideoCore {
             let mut c = self.core.lock();
             c.poll(&mem);
             self.publish(&c);
-            core::mem::take(&mut c.ring)
+            ::core::mem::take(&mut c.ring)
         };
         self.after(ring);
     }
@@ -847,7 +847,7 @@ impl VideoCore {
             }
             c.tick = c.tick.max(tick);
             self.publish(&c);
-            core::mem::take(&mut c.ring)
+            ::core::mem::take(&mut c.ring)
         };
         self.after(ring);
     }

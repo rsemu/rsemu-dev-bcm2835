@@ -49,10 +49,10 @@
 //! the public BCM2835 datasheet errata (elinux.org), entry p113. No Linux
 //! driver, firmware or emulator source of any licence was consulted.
 
+use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::sync::Arc;
-use core::fmt;
 
 use crate::core::device::{Device, DeviceClass, RealizeCtx, ResetKind};
 use crate::core::error::{BusError, Error, Result};
@@ -125,7 +125,7 @@ impl Regs {
     }
 
     fn levels(&self) -> [bool; CHANNELS] {
-        core::array::from_fn(|n| self.cs & (1 << n) != 0)
+        ::core::array::from_fn(|n| self.cs & (1 << n) != 0)
     }
 
     fn next_event(&self, now: u64) -> u64 {

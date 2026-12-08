@@ -326,11 +326,11 @@ fn the_legacy_channel_allocates_and_returns_a_bus_address() {
 #[test]
 fn status_the_interrupt_and_debug_reads() {
     #[derive(Debug, Default)]
-    struct Probe(core::sync::atomic::AtomicBool);
+    struct Probe(::core::sync::atomic::AtomicBool);
     impl WireSink for Probe {
         fn set_level(&self, _src: WireId, _line: u32, level: Level) {
             self.0
-                .store(level.is_high(), core::sync::atomic::Ordering::Relaxed);
+                .store(level.is_high(), ::core::sync::atomic::Ordering::Relaxed);
         }
     }
     let (m, space) = board();
@@ -342,7 +342,7 @@ fn status_the_interrupt_and_debug_reads() {
         .sink(Arc::clone(&probe) as Arc<dyn WireSink>, 0)
         .build_shared();
     m.connect(IRQ_PIN, WireSource::new(wire, id)).unwrap();
-    let high = || probe.0.load(core::sync::atomic::Ordering::Relaxed);
+    let high = || probe.0.load(::core::sync::atomic::Ordering::Relaxed);
 
     assert_eq!(reg_r(&m, MB0_STATUS, false), STATUS_EMPTY);
     put(&space, BUF, &[12, 0, 0]);

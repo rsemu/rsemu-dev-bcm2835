@@ -32,9 +32,9 @@
 //!
 //! No driver, firmware or emulator source was consulted (`ROADMAP.md` §1).
 
+use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::sync::Arc;
-use core::fmt;
 
 use crate::core::device::{
     Device, DeviceClass, Export, ExportId, PropertySpec, RealizeCtx, ResetKind,
@@ -187,7 +187,7 @@ impl Rng {
     ///
     /// # Errors
     ///
-    /// [`crate::Error::Property`] for an unknown or ill-typed property.
+    /// [`crate::core::Error::Property`] for an unknown or ill-typed property.
     pub fn new(props: &Props) -> Result<Rng> {
         let mut r = props.reader();
         let seed: u64 = r.or("seed", 1)?;
@@ -292,7 +292,7 @@ impl Instance for Rng {}
 ///
 /// # Errors
 ///
-/// [`crate::Error::Config`] if something already claimed the name.
+/// [`crate::core::Error::Config`] if something already claimed the name.
 pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
@@ -301,7 +301,7 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 ///
 /// # Errors
 ///
-/// [`crate::Error::Config`] if the class is already bound.
+/// [`crate::core::Error::Config`] if the class is already bound.
 pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(Rng::new(props)?)))
 }

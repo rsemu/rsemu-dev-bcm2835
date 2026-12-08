@@ -350,7 +350,7 @@ impl Mmal {
                             if action == A_DISABLE {
                                 p.enabled = false;
                             }
-                            returned = core::mem::take(&mut p.buffers);
+                            returned = ::core::mem::take(&mut p.buffers);
                         }
                         None => st = S_ENOENT,
                     },

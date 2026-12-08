@@ -1,0 +1,120 @@
+[package]
+name          = "rsemu-dev-bcm2835"
+version       = "0.1.0"
+edition       = "2024"
+# The floor rsemu holds to (its Cargo.toml says why); CI builds on it.
+rust-version  = "1.91"
+authors       = ["Karpeles Lab Inc."]
+license       = "MIT"
+description   = "Broadcom BCM2835 (Raspberry Pi Zero) peripherals and boards for the rsemu emulator"
+repository    = "https://github.com/rsemu/rsemu-dev-bcm2835"
+homepage      = "https://github.com/rsemu/rsemu"
+readme        = "README.md"
+keywords      = ["emulator", "emulation", "no_std"]
+categories    = ["emulators", "no-std"]
+# What ships is what a dependent compiles: `src/` and the files it
+# `include_str!`s. Tests, docs, scripts and CI stay in the repository, and so
+# do the in-tree unit-test files, which only `cfg(test)` declares.
+exclude = [
+    "/.github",
+    "/docs",
+    "/scripts",
+    "/tests",
+    "/fuzz",
+    "/benches",
+    "/CLAUDE.md",
+    "/release-plz.toml",
+    "/CHANGELOG.md",
+    "/src/**/tests.rs",
+    "/src/**/tests/",
+    "/src/**/tests_*.rs",
+    "/src/**/*tests.rs",
+    "/src/**/conformance.rs",
+    "/machines/tests",
+]
+
+[dependencies]
+rsemu-core = { version = "0.1", default-features = false }
+rsemu-bus = { version = "0.1", default-features = false }
+rsemu-cpu-arm = { version = "0.1", default-features = false, optional = true }
+rsemu-dev-platform = { version = "0.1", default-features = false }
+rsemu-dev-storage = { version = "0.1", default-features = false }
+rsemu-dev-display = { version = "0.1", default-features = false, optional = true }
+rsemu-dev-periph = { version = "0.1", default-features = false }
+rsemu-dev-usb = { version = "0.1", default-features = false, optional = true }
+
+[features]
+# `std` is a default feature, as in rsemu: `--no-default-features` is the
+# `no_std` build. A dependent names exactly the components it wants; every
+# component feature has the same name as in rsemu, and a name that belongs to
+# another rsemu crate is forwarded to it (docs/split/design.md §3).
+default = ["std", "dev-bcm2835"]
+
+# Broadcom BCM2835 on-chip peripherals (src/dev/bcm2835), the SoC of the
+# Raspberry Pi Zero and Model A/B/B+: the ARM interrupt controller, the system
+# timer and the ARM timer, GPIO with its pin functions and event detection, the
+# AUX block (mini UART, SPI1/SPI2), SPI0, the BSC I2C masters, the DMA engines
+# with their bus-address view of memory, the EMMC (Arasan SDHCI) driving a
+# `sd.card`, the watchdog/power manager, the hardware RNG, PWM, and the mailbox
+# with a behavioural model of the VideoCore's property interface (memory split,
+# clocks, power, board revision and serial, framebuffer allocation) and the
+# framebuffer it scans out to the host display. Plus `bcm2835.boot`, the
+# firmware's hand-off: kernel, device tree, command line and `config.txt` read
+# straight off the SD image's FAT partition. And `bcm2835.vchiq`, VCHIQ and
+# an MMAL camera behind it -- a behavioural stand-in for the VideoCore at the
+# MMAL boundary, frames from a host camera scene (hence `dev-camera`), so
+# picamera and the kernel's V4L2 driver get pictures. Written from Broadcom's
+# *BCM2835 ARM Peripherals* and its public errata, the Raspberry Pi
+# Foundation's public boot and mailbox documentation, and for MMAL the BSD
+# `userland` headers. `no_std + alloc`, no dependencies.
+dev-bcm2835 = ["rsemu-dev-storage/dev-sd-card", "rsemu-core/dev-fdt", "rsemu-bus/bus-uart", "rsemu-bus/bus-spi", "rsemu-bus/bus-i2c", "rsemu-dev-periph/dev-camera", "rsemu-core/dev-medium"]
+
+# The `raspi0` board (machines/raspi0.machine): a Raspberry Pi Zero -- a
+# BCM2835 with its ARM1176JZF-S (ARMv6KZ, VFPv2, the VMSAv6 MMU), 512 MiB of
+# SDRAM split with the VideoCore, the PL011 and mini UART, and an SD card
+# whose FAT partition the modelled firmware hand-off boots a Linux kernel
+# from, as the SeedSigner OS `pi0` image does; its USB OTG port is the dwc2
+# core with buffer DMA, a mouse optionally plugged in. Adds no dependencies.
+machine-raspi0 = ["rsemu-cpu-arm", "rsemu-cpu-arm/cpu-arm-aprofile-vfp", "rsemu-dev-platform/dev-arm", "dev-bcm2835", "rsemu-dev-usb", "rsemu-dev-usb/dev-usb-dwc2", "rsemu-dev-usb/dev-usb-hid", "rsemu-bus/bus-i2c", "rsemu-bus/bus-spi", "rsemu-bus/bus-uart", "rsemu-bus/bus-usb", "rsemu-cpu-arm/cpu-arm-aprofile", "rsemu-dev-periph/dev-camera", "rsemu-core/dev-fdt", "rsemu-core/dev-medium", "rsemu-dev-storage/dev-sd-card"]
+
+# The `seedsigner` board (machines/seedsigner.machine): `raspi0` with the
+# Waveshare 1.3" LCD HAT SeedSigner is built from -- its ST7789 240x240 panel
+# on SPI0 as the host display, and its joystick and three keys on GPIO, which
+# the host's arrow keys, Return and 1-3 press. Extends raspi0.machine rather
+# than copying it. Adds no dependencies.
+machine-seedsigner = ["machine-raspi0", "rsemu-dev-display", "rsemu-dev-display/dev-st77xx", "rsemu-dev-periph/dev-keypad-matrix", "dev-bcm2835", "rsemu-bus/bus-i2c", "rsemu-bus/bus-i8080", "rsemu-bus/bus-spi", "rsemu-bus/bus-uart", "rsemu-bus/bus-usb", "rsemu-cpu-arm", "rsemu-cpu-arm/cpu-arm-aprofile", "rsemu-cpu-arm/cpu-arm-aprofile-vfp", "rsemu-dev-platform/dev-arm", "rsemu-dev-periph/dev-camera", "rsemu-core/dev-fdt", "rsemu-core/dev-medium", "rsemu-dev-storage/dev-sd-card", "rsemu-dev-usb", "rsemu-dev-usb/dev-usb-dwc2", "rsemu-dev-usb/dev-usb-hid"]
+
+# Pulls in `std`. Without it the crate is `no_std + alloc`, which CI builds on
+# every commit — the emulation core must never depend on `std` (ROADMAP.md §0).
+std = ["rsemu-bus/std", "rsemu-core/std", "rsemu-cpu-arm?/std", "rsemu-dev-display?/std", "rsemu-dev-periph/std", "rsemu-dev-platform/std", "rsemu-dev-storage/std", "rsemu-dev-usb?/std"]
+
+# The optional dependency on `rsemu-cpu-arm`, turned on by the features that need it.
+rsemu-cpu-arm = ["dep:rsemu-cpu-arm"]
+
+# The optional dependency on `rsemu-dev-display`, turned on by the features that need it.
+rsemu-dev-display = ["dep:rsemu-dev-display"]
+
+# The optional dependency on `rsemu-dev-usb`, turned on by the features that need it.
+rsemu-dev-usb = ["dep:rsemu-dev-usb"]
+
+[lints.rust]
+# Scoped `#[allow(unsafe_code)]` only in the subsystems rsemu's CLAUDE.md lists.
+unsafe_code       = "deny"
+missing_docs      = "warn"
+unreachable_pub   = "warn"
+
+[lints.clippy]
+# Guest arithmetic wraps by definition, so the intent is spelled out at every
+# site rather than inherited from the build profile.
+arithmetic_side_effects = "allow"
+
+# See rsemu's Cargo.toml: full DWARF makes the test binaries enormous.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
