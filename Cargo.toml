@@ -48,6 +48,9 @@ rsemu-dev-usb = { version = "0.2", default-features = false, optional = true }
 # (tests/common/mod.rs): the ARM1176 core and the DWC2 the board places.
 rsemu-cpu-arm = { version = "0.2", features = ["cpu-arm-aprofile", "cpu-arm-aprofile-vfp"] }
 rsemu-dev-usb = { version = "0.2", features = ["dev-usb-dwc2", "dev-usb-hid"] }
+# The PNG writer tests/seedsigner_board.rs hands the panel's picture to when an
+# `RSEMU_SEEDSIGNER_*PNG` variable says where.
+rsemu-host = { version = "0.2", features = ["display-png"] }
 
 [features]
 # `std` is a default feature, as in rsemu: `--no-default-features` is the

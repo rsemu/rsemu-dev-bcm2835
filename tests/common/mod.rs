@@ -38,6 +38,8 @@ pub mod machine {
             rsemu_dev_storage::register(&mut c)?;
             rsemu_dev_usb::register(&mut c)?;
             rsemu_dev_periph::register(&mut c)?;
+            #[cfg(feature = "rsemu-dev-display")]
+            rsemu_dev_display::register(&mut c)?;
             rsemu_dev_bcm2835::register(&mut c)?;
             Ok(c)
         }
@@ -80,6 +82,22 @@ pub mod machine {
         /// One shipped board by name, with or without its `.machine` suffix.
         pub fn machine(name: &str) -> Option<&'static CatalogEntry> {
             compose().ok()?.machine(name)
+        }
+    }
+}
+
+/// rsemu-core's `host` seams, plus the panel scanout and the PNG writer under their old names.
+pub mod host {
+    pub use rsemu_core::host::*;
+
+    /// rsemu-core's display seam, plus the adapters rsemu re-exported here.
+    pub mod display {
+        pub use rsemu_core::host::display::*;
+        pub use rsemu_host::display::png;
+
+        /// The device-owned framebuffer adapter, from the display family.
+        pub mod panel {
+            pub use rsemu_dev_display::lcd::panel_display::{PanelScanout, capture};
         }
     }
 }
