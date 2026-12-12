@@ -1,9 +1,9 @@
 # `raspi0` — a Raspberry Pi Zero, for SeedSigner
 
 Consumed by [`machines/raspi0.machine`](../../machines/raspi0.machine),
-[`src/dev/bcm2835`](../../src/dev/bcm2835) and
+[`src/dev/bcm2835`](../../src) and
 [`tests/raspi0_board.rs`](../../tests/raspi0_board.rs). The core is
-[`cpu.arm`](../../src/cpu/arm/aprofile) configured as an ARM1176JZF-S.
+[`cpu.arm`](https://github.com/rsemu/rsemu-cpu-arm/tree/master/src/aprofile) configured as an ARM1176JZF-S.
 
 ## Why the board exists
 
@@ -19,7 +19,7 @@ initramfs. This board is what that card is put into (issue #146).
 `cpu = "arm1176jzf-s"`: ARMv6KZ — the media instructions and the v6K
 exclusives, the Security Extensions, a VFPv2 unit — and no Thumb-2. Its CP15 is
 the ARMv7 register file configured as the part
-([`cp15v7.rs`](../../src/cpu/arm/aprofile/cp15v7.rs), "The ARM1176JZF-S"):
+([`cp15v7.rs`](https://github.com/rsemu/rsemu-cpu-arm/blob/master/src/aprofile/cp15v7.rs), "The ARM1176JZF-S"):
 both VMSAv6 page-table formats (`SCTLR.XP`), `SCTLR.U` unaligned access, the
 FCSE, CP15 wait-for-interrupt (the part's `WFI` instruction is a `NOP`), the
 ARMv6 cache and TLB operations, and a c15 performance monitor whose cycle
@@ -64,7 +64,7 @@ gives the slot's lines to the SDHOST (ALT0) or the EMMC (ALT3); the model does
 not route them, and whichever host the guest drives reaches the card. The
 stock tree enables the SDHOST and disables the EMMC.
 
-The SDHOST ([`sdhost.rs`](../../src/dev/bcm2835/sdhost.rs)) is not in
+The SDHOST ([`sdhost.rs`](../../src/sdhost.rs)) is not in
 Broadcom's document. Its register map is taken from FreeBSD's
 BSD-2-Clause `bcm2835_sdhost.c`, attributed in the file; what Linux needs of
 the parts that leaves open — the state field it polls for the end of a
@@ -76,9 +76,9 @@ the SDHOST driver divides by that rate; it runs off the oscillator at
 
 ## How it boots
 
-`bcm2835.boot` ([`boot.rs`](../../src/dev/bcm2835/boot.rs)) stands in for
+`bcm2835.boot` ([`boot.rs`](../../src/boot.rs)) stands in for
 `bootcode.bin` and `start.elf`, which are VideoCore programs. It reads the
-card's first FAT partition ([`fat.rs`](../../src/dev/bcm2835/fat.rs)) as the
+card's first FAT partition ([`fat.rs`](../../src/fat.rs)) as the
 firmware does — `config.txt`, then the kernel (`kernel=`, at
 `kernel_address`, `0x8000` by default), the device tree (`device_tree=` or
 the board's `bcm2708-rpi-zero.dtb`), `cmdline.txt` and an `initramfs` — edits
@@ -108,10 +108,10 @@ card's kernel, which is how a bare-metal program runs.
 
 The firmware's other half — the property interface the kernel and userland
 ask for clocks, power, memory, the board's identity and a framebuffer — is a
-behavioural model in [`mbox.rs`](../../src/dev/bcm2835/mbox.rs), written from
+behavioural model in [`mbox.rs`](../../src/mbox.rs), written from
 the firmware wiki's public description of the tags. The framebuffer it
 allocates in the VideoCore's share of SDRAM is scanned out to the host display
-([`host/display/bcm2835.rs`](../../src/host/display/bcm2835.rs)).
+([`host/display/bcm2835.rs`](../../src/display.rs)).
 
 ## The camera, through VCHIQ and MMAL — a recorded shortcut
 
@@ -120,7 +120,7 @@ receiver, its pictures go through the VideoCore's ISP, and the closed firmware
 (`start_x.elf`, which SeedSigner's `config.txt` selects with `start_x=1`)
 drives all of it. The ARM asks for frames through **MMAL** components whose
 messages travel over **VCHIQ**, message rings in ARM memory with a doorbell
-each way. `bcm2835.vchiq` ([`vchiq/`](../../src/dev/bcm2835/vchiq)) stands in
+each way. `bcm2835.vchiq` ([`vchiq/`](../../src/vchiq)) stands in
 for the firmware at that boundary — the VCHIQ slot protocol, and an MMAL
 worker with the components a camera client uses — and fills camera buffers
 from a host **scene** (`camera:<name>` on the record/replay seam, the same
@@ -134,7 +134,7 @@ the VideoCore program is not ours to run.
 | `ril.camera` | preview, video and still outputs; preview always runs, video and still while `MMAL_PARAMETER_CAPTURE` is set (a still is one frame); frames at the port's frame rate on the device's clock |
 | `ril.video_splitter` | each enabled output gets the frame in its own encoding and size |
 | `ril.resize`, `ril.isp` | as the splitter, one output |
-| `ril.image_encode` | baseline JFIF, YCbCr 4:4:4, the T.81 Annex K tables scaled by `JPEG_Q_FACTOR` ([`jpeg.rs`](../../src/dev/bcm2835/vchiq/jpeg.rs)); a scene that *is* a JPEG passes through as it is |
+| `ril.image_encode` | baseline JFIF, YCbCr 4:4:4, the T.81 Annex K tables scaled by `JPEG_Q_FACTOR` ([`jpeg.rs`](../../src/vchiq/jpeg.rs)); a scene that *is* a JPEG passes through as it is |
 | `ril.video_encode`, `ril.video_render`, `null_sink` | accept and discard |
 
 Raw encodings delivered: I420, RGB24, BGR24, RGBA, BGRA, at the port's crop
@@ -189,7 +189,7 @@ opened.
 
 The Zero's one USB socket is an OTG port on the SoC's Synopsys DesignWare
 core, which Broadcom's document does not describe (§15 points at the Synopsys
-databook, which is not public). It is [`usb.dwc2`](../../src/dev/usb/dwc2.rs)
+databook, which is not public). It is [`usb.dwc2`](https://github.com/rsemu/rsemu-dev-usb/blob/master/src/dwc2.rs)
 with `variant = "bcm2835"`: the same register model as the STM32 boards' OTG
 blocks, plus what this part has and theirs do not —
 
@@ -197,7 +197,7 @@ blocks, plus what this part has and theirs do not —
   the part reports them, decoded with FreeBSD's `dwc_otgreg.h` (BSD-2-Clause):
   a high-speed OTG core with a UTMI+ PHY, eight host channels, eight device
   endpoints, 4080 words of FIFO RAM and the internal DMA;
-- **buffer DMA** ([`dwc2/dma.rs`](../../src/dev/usb/dwc2/dma.rs)): with
+- **buffer DMA** ([`dwc2/dma.rs`](https://github.com/rsemu/rsemu-dev-usb/blob/master/src/dwc2/dma.rs)): with
   `GAHBCFG.DMAEN` set each host channel moves its data through `HCDMAn` and
   `vcbus` instead of the FIFO windows, halts itself with `CHH` beside
   whatever ended the transfer, retries a non-periodic `NAK` on its own and
@@ -287,7 +287,7 @@ approximation here.
 The host display is the panel: `rsemu run` now captures smart panels, after
 the RGB engines and before the VideoCore framebuffer, so a Pi with a display
 HAT shows the HAT. The host keyboard presses the buttons by layout name
-([`host/input/keypad.rs`](../../src/host/input/keypad.rs)): the arrows,
+([`host/input/keypad.rs`](https://github.com/rsemu/rsemu-dev-periph/blob/master/src/keypad.rs)): the arrows,
 Return (PRESS), and `1`–`3` or F1–F3 (KEY1–KEY3).
 [`tests/seedsigner_board.rs`](../../tests/seedsigner_board.rs) draws through
 SPI0 and two GPIOs and reads every button back through `GPLEV0`.
