@@ -43,6 +43,12 @@ rsemu-dev-display = { version = "0.2", default-features = false, optional = true
 rsemu-dev-periph = { version = "0.2", default-features = false }
 rsemu-dev-usb = { version = "0.2", default-features = false, optional = true }
 
+[dev-dependencies]
+# The families the integration tests' catalog composes beside this crate
+# (tests/common/mod.rs): the ARM1176 core and the DWC2 the board places.
+rsemu-cpu-arm = { version = "0.2", features = ["cpu-arm-aprofile", "cpu-arm-aprofile-vfp"] }
+rsemu-dev-usb = { version = "0.2", features = ["dev-usb-dwc2", "dev-usb-hid"] }
+
 [features]
 # `std` is a default feature, as in rsemu: `--no-default-features` is the
 # `no_std` build. A dependent names exactly the components it wants; every
