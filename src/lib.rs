@@ -1,4 +1,5 @@
 //! Broadcom BCM2835 on-chip peripherals: the SoC of the Raspberry Pi Zero.
+#![cfg(feature = "dev-bcm2835")]
 //!
 //! The BCM2835 is a VideoCore IV media processor with an ARM1176JZF-S beside
 //! it. The ARM sees the peripherals at physical `0x20000000`; Broadcom's
@@ -40,7 +41,6 @@
 //! No Linux driver, firmware, boot loader or emulator source of any licence
 //! was consulted (`ROADMAP.md` §1).
 
-#![cfg(feature = "dev-bcm2835")]
 #![cfg_attr(not(feature = "std"), no_std)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
