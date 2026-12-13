@@ -1,7 +1,7 @@
 # `raspi0` — a Raspberry Pi Zero, for SeedSigner
 
 Consumed by [`machines/raspi0.machine`](../../machines/raspi0.machine),
-[`src/dev/bcm2835`](../../src) and
+[`src`](../../src) and
 [`tests/raspi0_board.rs`](../../tests/raspi0_board.rs). The core is
 [`cpu.arm`](https://github.com/rsemu/rsemu-cpu-arm/tree/master/src/aprofile) configured as an ARM1176JZF-S.
 

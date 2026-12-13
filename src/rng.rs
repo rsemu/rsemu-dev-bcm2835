@@ -20,7 +20,7 @@
 //! # Where the numbers come from
 //!
 //! Not from the host: a run must reproduce bit for bit. The words are
-//! [`core::rand::Stream`](crate::core::rand::Stream), seeded with
+//! [`rsemu_core::rand::Stream`], seeded with
 //! [`derive_seed`] of the board's `seed`
 //! property and this instance's path, exactly as `st.rng` does and for the
 //! reasons its documentation gives. Each word delivered to the guest is
@@ -36,18 +36,18 @@ use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::sync::Arc;
 
-use crate::core::device::{
+use rsemu_core::device::{
     Device, DeviceClass, Export, ExportId, PropertySpec, RealizeCtx, ResetKind,
 };
-use crate::core::entropy::EntropyMeter;
-use crate::core::error::{BusError, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::rand::{Stream, derive_seed};
-use crate::core::space::{AccessConstraints, MemAttrs, MemOps, MemResult, Region, RegionRef};
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::core::value::{Endian, Width};
-use crate::machine::realize::Instance;
+use rsemu_core::entropy::EntropyMeter;
+use rsemu_core::error::{BusError, Result};
+use rsemu_core::machine::realize::Instance;
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::rand::{Stream, derive_seed};
+use rsemu_core::space::{AccessConstraints, MemAttrs, MemOps, MemResult, Region, RegionRef};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use rsemu_core::value::{Endian, Width};
 
 /// The class name a machine description writes.
 pub const CLASS_NAME: &str = "bcm2835.rng";
@@ -187,7 +187,7 @@ impl Rng {
     ///
     /// # Errors
     ///
-    /// [`crate::core::Error::Property`] for an unknown or ill-typed property.
+    /// [`rsemu_core::Error::Property`] for an unknown or ill-typed property.
     pub fn new(props: &Props) -> Result<Rng> {
         let mut r = props.reader();
         let seed: u64 = r.or("seed", 1)?;
@@ -292,8 +292,8 @@ impl Instance for Rng {}
 ///
 /// # Errors
 ///
-/// [`crate::core::Error::Config`] if something already claimed the name.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+/// [`rsemu_core::Error::Config`] if something already claimed the name.
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -301,15 +301,15 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 ///
 /// # Errors
 ///
-/// [`crate::core::Error::Config`] if the class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+/// [`rsemu_core::Error::Config`] if the class is already bound.
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(Rng::new(props)?)))
 }
 
 /// What the validator should know about `bcm2835.rng`.
 #[must_use]
-pub fn schema() -> crate::machine::validate::ClassSchema {
-    use crate::machine::validate::{ClassSchema, PropSchema};
+pub fn schema() -> rsemu_core::machine::validate::ClassSchema {
+    use rsemu_core::machine::validate::{ClassSchema, PropSchema};
     ClassSchema::new(CLASS_NAME)
         .prop(PropSchema::new("seed", ValueKind::Uint))
         .region("")

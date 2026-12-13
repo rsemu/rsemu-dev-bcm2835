@@ -1,6 +1,6 @@
 use super::*;
-use crate::core::space::RamStore;
-use crate::core::wire::{WireId, WireSink};
+use rsemu_core::space::RamStore;
+use rsemu_core::wire::{WireId, WireSink};
 
 const RAM: u64 = 16 << 20;
 const GPU: u64 = 4 << 20;
@@ -8,8 +8,8 @@ const BUF: u64 = 0x1000;
 
 fn board() -> (Mbox, Arc<AddressSpace>) {
     let props = Props::new()
-        .with("ram-size", crate::core::props::Value::Size(RAM))
-        .with("gpu-mem", crate::core::props::Value::Size(GPU))
+        .with("ram-size", rsemu_core::props::Value::Size(RAM))
+        .with("gpu-mem", rsemu_core::props::Value::Size(GPU))
         .with("cmdline", "console=ttyAMA0 root=/dev/mmcblk0p2")
         .with("serial", 0x0000_0001_dead_beefu64);
     let m = Mbox::new(&props).expect("a valid board");
@@ -332,9 +332,9 @@ fn status_the_interrupt_and_debug_reads() {
     }
     let (m, space) = board();
     let probe = Arc::new(Probe::default());
-    let ids = crate::core::wire::WireIdAllocator::new();
+    let ids = rsemu_core::wire::WireIdAllocator::new();
     let id = ids.alloc();
-    let wire = crate::core::wire::Wire::builder()
+    let wire = rsemu_core::wire::Wire::builder()
         .source(id)
         .sink(Arc::clone(&probe) as Arc<dyn WireSink>, 0)
         .build_shared();
@@ -369,7 +369,7 @@ fn status_the_interrupt_and_debug_reads() {
 }
 
 fn snapshot(m: &Mbox) -> Vec<u8> {
-    use crate::core::state::{MachineShape, StateWriter};
+    use rsemu_core::state::{MachineShape, StateWriter};
     let mut shape = MachineShape::new();
     shape.add_device("mbox", CLASS_NAME).unwrap();
     let mut wr = StateWriter::new(shape);
@@ -382,7 +382,7 @@ fn snapshot(m: &Mbox) -> Vec<u8> {
 
 #[test]
 fn a_snapshot_round_trips_the_framebuffer_and_the_fifo() {
-    use crate::core::state::{Migrations, StateReader};
+    use rsemu_core::state::{Migrations, StateReader};
     let (m, space) = board();
     call(
         &m,
@@ -418,7 +418,7 @@ fn properties_are_checked() {
     assert!(Mbox::new(&Props::new()).is_ok());
     assert!(Mbox::new(&Props::new().with("bogus", 1u64)).is_err());
     assert!(
-        Mbox::new(&Props::new().with("gpu-mem", crate::core::props::Value::Size(1 << 30))).is_err()
+        Mbox::new(&Props::new().with("gpu-mem", rsemu_core::props::Value::Size(1 << 30))).is_err()
     );
     assert!(Mbox::new(&Props::new().with("mac", "01:02:03")).is_err());
     assert!(Mbox::new(&Props::new().with("mac", "b8:27:eb:01:02:03")).is_ok());

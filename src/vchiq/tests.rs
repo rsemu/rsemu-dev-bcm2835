@@ -3,7 +3,7 @@
 //! posts them, and the answers read back.
 
 use super::*;
-use crate::core::space::RamStore;
+use rsemu_core::space::RamStore;
 
 const RAM: u64 = 4 << 20;
 /// Slot zero, and the slot area after it.
@@ -369,7 +369,7 @@ fn a_debugger_cannot_ring_the_videocore() {
 }
 
 fn snapshot(d: &Vchiq) -> Vec<u8> {
-    use crate::core::state::{MachineShape, StateWriter};
+    use rsemu_core::state::{MachineShape, StateWriter};
     let mut shape = MachineShape::new();
     shape.add_device("vchiq", CLASS_NAME).unwrap();
     let mut wr = StateWriter::new(shape);
@@ -382,7 +382,7 @@ fn snapshot(d: &Vchiq) -> Vec<u8> {
 
 #[test]
 fn state_round_trips_mid_stream() {
-    use crate::core::state::{Migrations, StateReader};
+    use rsemu_core::state::{Migrations, StateReader};
     let mut a = arm();
     a.dev
         .shared

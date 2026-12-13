@@ -1,5 +1,5 @@
 use super::*;
-use crate::dev::sd::card::{BusMode, Identity, IdentityText};
+use rsemu_dev_storage::sd::card::{BusMode, Identity, IdentityText};
 
 const BLOCK: usize = 512;
 
@@ -204,7 +204,7 @@ fn a_masked_flag_is_not_latched() {
 
 #[test]
 fn a_snapshot_round_trips_mid_transfer() {
-    use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
+    use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
     let save = |e: &Emmc| {
         let mut shape = MachineShape::new();
         shape.add_device("e", CLASS_NAME).unwrap();

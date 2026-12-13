@@ -1,8 +1,8 @@
 use super::*;
-use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
-use crate::core::sync::AtomicU32;
-use crate::core::wire::{Wire, WireId, WireIdAllocator, WireSink};
 use alloc::vec::Vec;
+use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
+use rsemu_core::sync::AtomicU32;
+use rsemu_core::wire::{Wire, WireId, WireIdAllocator, WireSink};
 
 fn port(t: &SysTimer) -> Port {
     Port {
@@ -162,18 +162,18 @@ fn a_snapshot_round_trips_to_identical_state() {
 
 #[test]
 fn a_board_binds_the_clock_and_the_scheduler_raises_the_match() {
-    use crate::core::clock::GlobalTime;
+    use rsemu_core::clock::GlobalTime;
 
-    let mut options = crate::machine::BuildOptions::new();
+    let mut options = rsemu_core::machine::BuildOptions::new();
     options.classes.insert(schema());
-    for s in crate::machine::builtin::schemas() {
+    for s in rsemu_core::machine::builtin::schemas() {
         options.classes.insert(s);
     }
     bind(&mut options.bindings).unwrap();
-    crate::machine::builtin::bind(&mut options.bindings).unwrap();
-    let mut registry = crate::core::Registry::new();
+    rsemu_core::machine::builtin::bind(&mut options.bindings).unwrap();
+    let mut registry = rsemu_core::Registry::new();
     register(&mut registry).unwrap();
-    crate::machine::builtin::register(&mut registry).unwrap();
+    rsemu_core::machine::builtin::register(&mut registry).unwrap();
 
     let text = concat!(
         "machine \"m\" {\n",
@@ -185,8 +185,8 @@ fn a_board_binds_the_clock_and_the_scheduler_raises_the_match() {
         "  map mem 0x20003000 size 0x1c = stc\n",
         "}\n"
     );
-    let mut machine =
-        crate::machine::build("t.machine", text, &registry, &options).expect("the board builds");
+    let mut machine = rsemu_core::machine::build("t.machine", text, &registry, &options)
+        .expect("the board builds");
     let space = Arc::clone(machine.space("mem").expect("mem"));
     let base = 0x2000_3000u64;
     let peek = |offset: u64| -> u32 {

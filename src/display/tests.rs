@@ -1,19 +1,19 @@
 use super::*;
-use crate::core::space::MemAttrs;
-use crate::core::value::Width;
+use rsemu_core::space::MemAttrs;
+use rsemu_core::value::Width;
 
 #[test]
 fn a_described_board_reaches_a_host_surface_at_sixty_hertz() {
-    let mut options = crate::machine::BuildOptions::new();
-    options.classes.insert(crate::dev::bcm2835::mbox::schema());
-    for s in crate::machine::builtin::schemas() {
+    let mut options = rsemu_core::machine::BuildOptions::new();
+    options.classes.insert(crate::mbox::schema());
+    for s in rsemu_core::machine::builtin::schemas() {
         options.classes.insert(s);
     }
-    crate::machine::builtin::bind(&mut options.bindings).expect("ram");
+    rsemu_core::machine::builtin::bind(&mut options.bindings).expect("ram");
     capture::install(&mut options).expect("the interception installs");
-    let mut registry = crate::core::Registry::new();
-    crate::dev::bcm2835::mbox::register(&mut registry).expect("bcm2835.mbox");
-    crate::machine::builtin::register(&mut registry).expect("ram");
+    let mut registry = rsemu_core::Registry::new();
+    crate::mbox::register(&mut registry).expect("bcm2835.mbox");
+    rsemu_core::machine::builtin::register(&mut registry).expect("ram");
     let text = concat!(
         "machine \"pi\" {\n",
         "  osc frame = 60 Hz\n",
@@ -25,8 +25,8 @@ fn a_described_board_reaches_a_host_surface_at_sixty_hertz() {
         "  map mem 0x2000b880 size 0x40 = mbox\n",
         "}\n"
     );
-    let mut machine =
-        crate::machine::build("pi.machine", text, &registry, &options).expect("the board builds");
+    let mut machine = rsemu_core::machine::build("pi.machine", text, &registry, &options)
+        .expect("the board builds");
     let scanout = capture::take(&options.realize.hosts, &machine).expect("the board has one");
     assert_eq!(scanout.frame_period_ns(), 16_666_666);
     let mem = Arc::clone(machine.space("mem").expect("mem"));
@@ -74,7 +74,7 @@ fn a_described_board_reaches_a_host_surface_at_sixty_hertz() {
     assert_eq!((info.width, info.height), (2, 1));
     let before = scanout.frame_counter();
     machine
-        .run_for(crate::core::clock::GlobalTime::from_nanos(100_000_000))
+        .run_for(rsemu_core::clock::GlobalTime::from_nanos(100_000_000))
         .expect("runs");
     assert!(
         scanout.frame_counter() >= before + 5,

@@ -54,16 +54,16 @@ use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::sync::Arc;
 
-use crate::core::device::{Device, DeviceClass, RealizeCtx, ResetKind};
-use crate::core::error::{BusError, Error, Result};
-use crate::core::props::Props;
-use crate::core::sched::{AccessKind, LazyHandle};
-use crate::core::space::{AccessConstraints, MemAttrs, MemOps, MemResult, Region, RegionRef};
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{AtomicU64, LockRank, Mutex, Ordering};
-use crate::core::value::Width;
-use crate::core::wire::{Level, WireSource};
-use crate::machine::Instance;
+use rsemu_core::device::{Device, DeviceClass, RealizeCtx, ResetKind};
+use rsemu_core::error::{BusError, Error, Result};
+use rsemu_core::machine::Instance;
+use rsemu_core::props::Props;
+use rsemu_core::sched::{AccessKind, LazyHandle};
+use rsemu_core::space::{AccessConstraints, MemAttrs, MemOps, MemResult, Region, RegionRef};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{AtomicU64, LockRank, Mutex, Ordering};
+use rsemu_core::value::Width;
+use rsemu_core::wire::{Level, WireSource};
 
 /// The class name a machine description writes.
 pub const CLASS_NAME: &str = "bcm2835.systimer";
@@ -267,7 +267,7 @@ impl MemOps for Port {
     }
 
     fn constraints(&self) -> AccessConstraints {
-        AccessConstraints::word(Width::U32, crate::core::value::Endian::Little)
+        AccessConstraints::word(Width::U32, rsemu_core::value::Endian::Little)
     }
 }
 
@@ -451,7 +451,7 @@ impl Instance for SysTimer {}
 /// # Errors
 ///
 /// If something already claimed the name.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -460,14 +460,14 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// If the class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(SysTimer::new(props)?)))
 }
 
 /// The validator's view of this class.
 #[must_use]
-pub fn schema() -> crate::machine::validate::ClassSchema {
-    use crate::machine::validate::{ClassSchema, PortDir};
+pub fn schema() -> rsemu_core::machine::validate::ClassSchema {
+    use rsemu_core::machine::validate::{ClassSchema, PortDir};
     let mut schema = ClassSchema::new(CLASS_NAME).region("").region("regs");
     for pin in MATCH_PINS {
         schema = schema.port(pin, PortDir::Out);

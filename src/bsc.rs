@@ -66,7 +66,7 @@
 //! Broadcom, *BCM2835 ARM Peripherals* (2012), chapter 3 ("BSC"), §3.2 for
 //! every register and flag; and the public *BCM2835 datasheet errata*
 //! (eLinux.org), entries p34 and p35. The bus protocol itself is NXP's
-//! UM10204, through [`crate::bus::i2c`]. No driver, firmware or emulator
+//! UM10204, through [`rsemu_bus::i2c`]. No driver, firmware or emulator
 //! source of any licence was consulted (`ROADMAP.md` §1).
 
 use ::core::fmt;
@@ -76,16 +76,16 @@ use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use crate::bus::i2c::{Ack, Address, Direction, I2cBus, Transaction, buses};
-use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
-use crate::core::error::{BusError, Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::space::{AccessConstraints, MemAttrs, MemOps, MemResult, Region, RegionRef};
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::core::value::Width;
-use crate::core::wire::{Level, WireSource};
-use crate::machine::realize::Instance;
+use rsemu_bus::i2c::{Ack, Address, Direction, I2cBus, Transaction, buses};
+use rsemu_core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
+use rsemu_core::error::{BusError, Error, Result};
+use rsemu_core::machine::realize::Instance;
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::space::{AccessConstraints, MemAttrs, MemOps, MemResult, Region, RegionRef};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use rsemu_core::value::Width;
+use rsemu_core::wire::{Level, WireSource};
 
 /// The class name a machine description writes.
 pub const CLASS_NAME: &str = "bcm2835.bsc";
@@ -589,7 +589,7 @@ impl Instance for Bsc {}
 /// # Errors
 ///
 /// If something already claimed the name.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -598,14 +598,14 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// If the name is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(Bsc::new(props)?)))
 }
 
 /// The validator's view of this class.
 #[must_use]
-pub fn schema() -> crate::machine::validate::ClassSchema {
-    use crate::machine::validate::{ClassSchema, PortDir, PropSchema};
+pub fn schema() -> rsemu_core::machine::validate::ClassSchema {
+    use rsemu_core::machine::validate::{ClassSchema, PortDir, PropSchema};
     ClassSchema::new(CLASS_NAME)
         .prop(PropSchema::new("bus", ValueKind::Str))
         .region("")

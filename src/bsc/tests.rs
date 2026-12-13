@@ -1,8 +1,8 @@
 use super::*;
-use crate::bus::i2c::I2cSlave;
-use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
-use crate::core::sync::{AtomicU32, Ordering};
-use crate::core::wire::{Wire, WireId, WireIdAllocator, WireSink};
+use rsemu_bus::i2c::I2cSlave;
+use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
+use rsemu_core::sync::{AtomicU32, Ordering};
+use rsemu_core::wire::{Wire, WireId, WireIdAllocator, WireSink};
 
 /// A target at 0x50: a byte register file whose pointer the first byte
 /// of a write sets, auto-incrementing, keeping it across a STOP.

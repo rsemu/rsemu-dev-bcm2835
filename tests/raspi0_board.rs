@@ -21,11 +21,12 @@ mod common;
 
 use std::sync::Arc;
 
-use crate::common::machine::{Machine, catalog};
+use crate::common::catalog;
 use rsemu_core::clock::GlobalTime;
 use rsemu_core::dev::medium;
 use rsemu_core::host::chardev::{CharPort, ports};
 use rsemu_core::host::display::Scanout;
+use rsemu_core::machine::Machine;
 use rsemu_core::space::MemAttrs;
 use rsemu_core::value::Width;
 use rsemu_dev_bcm2835::display::{Bcm2835Scanout, capture};
@@ -68,8 +69,7 @@ fn board(kernel: &[u8], card: Option<Vec<u8>>, params: &[(&str, &str)]) -> Board
     capture::install(&mut options).expect("the mailbox capture");
     let scene = scene::open(&options.realize.hosts, "camera").expect("the camera's scene");
     let registry = catalog::registry().expect("a registry");
-    let machine = match crate::common::machine::build(entry.name, entry.source, &registry, &options)
-    {
+    let machine = match rsemu_core::machine::build(entry.name, entry.source, &registry, &options) {
         Ok(m) => m,
         Err(e) => panic!("raspi0 does not build: {e}"),
     };

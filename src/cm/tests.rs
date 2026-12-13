@@ -71,7 +71,7 @@ fn a_debug_write_is_refused() {
 
 #[test]
 fn state_round_trips() {
-    use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
+    use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
     let save = |d: &Cm| {
         let mut shape = MachineShape::new();
         shape.add_device("cm", CLASS_NAME).unwrap();

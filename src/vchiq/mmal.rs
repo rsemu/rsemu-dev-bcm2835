@@ -18,9 +18,9 @@ use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::core::error::{Error, Result};
-use crate::core::state::{Sink, Source};
-use crate::dev::camera::{Image, chroma_b, chroma_r, luma};
+use rsemu_core::error::{Error, Result};
+use rsemu_core::state::{Sink, Source};
+use rsemu_dev_periph::camera::{Image, chroma_b, chroma_r, luma};
 
 pub(super) const W_GET_VERSION: u32 = 3;
 pub(super) const W_COMPONENT_CREATE: u32 = 4;

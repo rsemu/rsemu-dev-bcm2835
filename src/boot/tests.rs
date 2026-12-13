@@ -1,8 +1,8 @@
 use super::*;
-use crate::core::dt::fdt::FdtWriter;
-use crate::core::space::{RamStore, Region};
-use crate::core::value::Width;
-use crate::dev::sd::card::{BusMode, Identity, IdentityText, SdCard};
+use rsemu_core::dt::fdt::FdtWriter;
+use rsemu_core::space::{RamStore, Region};
+use rsemu_core::value::Width;
+use rsemu_dev_storage::sd::card::{BusMode, Identity, IdentityText, SdCard};
 
 fn space() -> Arc<AddressSpace> {
     let space = AddressSpace::new("mem", 32);

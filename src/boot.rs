@@ -81,14 +81,14 @@ use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
-use crate::core::dt::fdt::FdtTree;
-use crate::core::error::{Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::space::{AddressSpace, MemAttrs, RequesterId};
-use crate::core::sync::{LockRank, Mutex};
-use crate::dev::sd::slots::{self, Slot};
-use crate::machine::realize::{BindCtx, Instance};
+use rsemu_core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
+use rsemu_core::dt::fdt::FdtTree;
+use rsemu_core::error::{Error, Result};
+use rsemu_core::machine::realize::{BindCtx, Instance};
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::space::{AddressSpace, MemAttrs, RequesterId};
+use rsemu_core::sync::{LockRank, Mutex};
+use rsemu_dev_storage::sd::slots::{self, Slot};
 
 use super::fat::Volume;
 
@@ -532,7 +532,7 @@ impl ::core::fmt::Debug for Boot {
     }
 }
 
-fn media(media: Option<&crate::core::props::Media>) -> Option<Arc<[u8]>> {
+fn media(media: Option<&rsemu_core::props::Media>) -> Option<Arc<[u8]>> {
     media.filter(|m| !m.is_empty()).map(|m| m.to_bytes())
 }
 
@@ -1020,7 +1020,7 @@ impl Instance for Boot {
 /// # Errors
 ///
 /// If something already claimed the name.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -1029,14 +1029,14 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// If the class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(Boot::new(props)?)))
 }
 
 /// What the validator should know about `bcm2835.boot`.
 #[must_use]
-pub fn schema() -> crate::machine::validate::ClassSchema {
-    use crate::machine::validate::{ClassSchema, PropSchema};
+pub fn schema() -> rsemu_core::machine::validate::ClassSchema {
+    use rsemu_core::machine::validate::{ClassSchema, PropSchema};
     ClassSchema::new(CLASS_NAME)
         .prop(PropSchema::new("slot", ValueKind::Str))
         .prop(PropSchema::new("kernel", ValueKind::Media))

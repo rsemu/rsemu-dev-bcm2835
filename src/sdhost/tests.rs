@@ -1,5 +1,5 @@
 use super::*;
-use crate::dev::sd::card::{BusMode, Identity, IdentityText};
+use rsemu_dev_storage::sd::card::{BusMode, Identity, IdentityText};
 
 const BLOCK: usize = 512;
 
@@ -197,7 +197,7 @@ fn an_empty_socket_times_out() {
 
 #[test]
 fn a_snapshot_round_trips_mid_transfer() {
-    use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
+    use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
     let save = |e: &SdHost| {
         let mut shape = MachineShape::new();
         shape.add_device("s", CLASS_NAME).unwrap();

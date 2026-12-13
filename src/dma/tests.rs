@@ -1,5 +1,5 @@
 use super::*;
-use crate::core::space::{RamStore, RegionKind};
+use rsemu_core::space::{RamStore, RegionKind};
 
 /// 64 KiB of RAM at physical zero, and a DMA mastering it.
 fn board() -> (Dma, Arc<AddressSpace>, Arc<RamStore>) {
@@ -324,7 +324,7 @@ fn a_debug_access_cannot_write() {
 }
 
 fn snapshot(d: &Dma) -> Vec<u8> {
-    use crate::core::state::{MachineShape, StateWriter};
+    use rsemu_core::state::{MachineShape, StateWriter};
     let mut shape = MachineShape::new();
     shape.add_device("dma", CLASS_NAME).unwrap();
     let mut wr = StateWriter::new(shape);
@@ -337,7 +337,7 @@ fn snapshot(d: &Dma) -> Vec<u8> {
 
 #[test]
 fn a_snapshot_round_trips_mid_transfer() {
-    use crate::core::state::{Migrations, StateReader};
+    use rsemu_core::state::{Migrations, StateReader};
     let (d, _space, ram) = board();
     ram.write_at(0x1000, &[7; 8]).unwrap();
     cb(

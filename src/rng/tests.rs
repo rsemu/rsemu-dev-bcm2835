@@ -58,7 +58,7 @@ fn a_reset_deals_the_same_words_again() {
 
 #[test]
 fn state_round_trips() {
-    use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
+    use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
     let save = |d: &Rng| {
         let mut shape = MachineShape::new();
         shape.add_device("rng", CLASS_NAME).unwrap();

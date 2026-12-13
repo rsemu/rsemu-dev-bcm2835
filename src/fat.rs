@@ -20,7 +20,7 @@
 //! offset `0x1be`, signature `0x55aa` at `0x1fe`). No file-system driver
 //! source of any licence was consulted.
 //!
-//! [`SdCard`]: crate::dev::sd::card::SdCard
+//! [`SdCard`]: rsemu_dev_storage::sd::card::SdCard
 
 use alloc::string::String;
 use alloc::vec;

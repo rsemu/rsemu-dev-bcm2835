@@ -1,8 +1,8 @@
 use super::*;
-use crate::bus::spi::{Format, SpiSlave};
-use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
-use crate::core::sync::{AtomicU32, Ordering};
-use crate::core::wire::{Wire, WireId, WireIdAllocator, WireSink};
+use rsemu_bus::spi::{Format, SpiSlave};
+use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
+use rsemu_core::sync::{AtomicU32, Ordering};
+use rsemu_core::wire::{Wire, WireId, WireIdAllocator, WireSink};
 
 /// Answers each word with its complement; logs selects as -1/-2.
 #[derive(Debug, Default)]

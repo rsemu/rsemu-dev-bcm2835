@@ -77,7 +77,7 @@ fn a_debug_read_has_no_effect_and_a_debug_write_is_refused() {
 
 #[test]
 fn state_round_trips() {
-    use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
+    use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
     let save = |d: &Pm| {
         let mut shape = MachineShape::new();
         shape.add_device("pm", CLASS_NAME).unwrap();
@@ -109,11 +109,11 @@ fn state_round_trips() {
 /// expires.
 #[test]
 fn an_expiry_resets_the_whole_machine() {
-    use crate::core::clock::GlobalTime;
-    let mut options = crate::machine::BuildOptions::new();
+    use rsemu_core::clock::GlobalTime;
+    let mut options = rsemu_core::machine::BuildOptions::new();
     options.classes.insert(schema());
     bind(&mut options.bindings).unwrap();
-    let mut registry = crate::core::Registry::new();
+    let mut registry = rsemu_core::Registry::new();
     register(&mut registry).unwrap();
     let text = concat!(
         "machine \"m\" {\n",
@@ -124,7 +124,7 @@ fn an_expiry_resets_the_whole_machine() {
         "}\n"
     );
     let mut machine =
-        crate::machine::build("t.machine", text, &registry, &options).expect("builds");
+        rsemu_core::machine::build("t.machine", text, &registry, &options).expect("builds");
     let space = Arc::clone(machine.space("mem").unwrap());
     let poke = |off: u64, v: u32| {
         space

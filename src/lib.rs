@@ -49,47 +49,10 @@ extern crate alloc;
 /// Package version of this crate, for recording the build alongside a snapshot.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-// Path-preserving imports (rsemu docs/split/design.md §1.1). The code here
-// moved out of the rsemu monolith and still names `crate::core::…`,
-// `crate::dev::…` and so on; these resolve those paths to the crates that
-// hold them now. Transitional: the paths can be rewritten to the direct form
-// at leisure.
-#[allow(unused_imports)]
-use rsemu_bus as bus;
-#[allow(unused_imports)]
-use rsemu_core as core;
-#[allow(unused_imports)]
-use rsemu_core::host;
-#[allow(unused_imports)]
-use rsemu_core::machine;
-#[allow(unused_imports)]
-pub(crate) mod cpu {
-    #[cfg(feature = "rsemu-cpu-arm")]
-    pub(crate) use rsemu_cpu_arm as arm;
-}
-#[allow(unused_imports)]
-pub(crate) mod dev {
-    pub(crate) use crate as bcm2835;
-    pub(crate) use rsemu_core::dev::*;
-    pub(crate) use rsemu_core::dt::fdt;
-    #[cfg(feature = "rsemu-dev-display")]
-    pub(crate) use rsemu_dev_display as display;
-    #[cfg(feature = "rsemu-dev-display")]
-    pub(crate) use rsemu_dev_display::*;
-    pub(crate) use rsemu_dev_periph as periph;
-    pub(crate) use rsemu_dev_periph::*;
-    pub(crate) use rsemu_dev_platform as platform;
-    pub(crate) use rsemu_dev_platform::*;
-    pub(crate) use rsemu_dev_storage as storage;
-    pub(crate) use rsemu_dev_storage::*;
-    #[cfg(feature = "rsemu-dev-usb")]
-    pub(crate) use rsemu_dev_usb as usb;
-}
-
 use alloc::vec::Vec;
 
-use crate::core::error::Result;
-use crate::machine::validate::ClassSchema;
+use rsemu_core::error::Result;
+use rsemu_core::machine::validate::ClassSchema;
 
 pub mod armtimer;
 // `aux` is a reserved device name on Windows, so the file cannot be called
@@ -134,14 +97,14 @@ pub use systimer::SysTimer;
 pub mod machines;
 
 /// Register the BCM2835 family with a
-/// [`Catalog`](crate::machine::Catalog), under the family key `dev-bcm2835`: its
+/// [`Catalog`](rsemu_core::machine::Catalog), under the family key `dev-bcm2835`: its
 /// classes, bindings, schemas and snapshot migrations (`docs/split/design.md`
 /// §2.1). A second call is a no-op.
 ///
 /// # Errors
 ///
 /// If another family already claimed one of the classes or migration steps.
-pub fn register(c: &mut crate::machine::Catalog) -> crate::core::Result<()> {
+pub fn register(c: &mut rsemu_core::machine::Catalog) -> rsemu_core::Result<()> {
     c.versioned_family("dev-bcm2835", crate::VERSION, |c| {
         c.add_classes(register_classes, bind, schemas())?;
         c.add_display_hook(display::HOOK);
@@ -155,7 +118,7 @@ pub fn register(c: &mut crate::machine::Catalog) -> crate::core::Result<()> {
 /// # Errors
 ///
 /// If something already claimed one of the names.
-pub fn register_classes(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register_classes(registry: &mut rsemu_core::Registry) -> Result<()> {
     armtimer::register(registry)?;
     aux::register(registry)?;
     boot::register(registry)?;
@@ -180,7 +143,7 @@ pub fn register_classes(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// If one of the names is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     armtimer::bind(bindings)?;
     aux::bind(bindings)?;
     boot::bind(bindings)?;

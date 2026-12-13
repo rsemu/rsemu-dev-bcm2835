@@ -3,7 +3,7 @@
 //! On a Raspberry Pi the ARM never touches a display controller: it asks the
 //! VideoCore for a framebuffer through the mailbox and draws into memory, and
 //! the VideoCore scans it out. That model lives in
-//! [`crate::dev::bcm2835::mbox`], which composes the visible window into
+//! [`crate::mbox`], which composes the visible window into
 //! RGB888 itself; [`Bcm2835Scanout`] holds an `Arc<Mbox>` and presents it as a
 //! [`Scanout`].
 //!
@@ -14,8 +14,8 @@
 
 use alloc::sync::Arc;
 
-use crate::dev::bcm2835::mbox::Mbox;
-use crate::host::display::{PixelFormat, Scanout, Surface, SurfaceInfo};
+use crate::mbox::Mbox;
+use rsemu_core::host::display::{PixelFormat, Scanout, Surface, SurfaceInfo};
 
 /// A [`Scanout`] over a BCM2835's VideoCore framebuffer.
 #[derive(Debug, Clone)]
@@ -84,17 +84,17 @@ pub mod capture {
     use alloc::sync::Arc;
 
     use super::Bcm2835Scanout;
-    use crate::core::error::Result;
-    use crate::core::hosts::{Captured, HostKind, HostObjects};
-    use crate::dev::bcm2835::mbox::{CLASS_NAME, Mbox};
-    use crate::machine::{BuildOptions, Machine};
+    use crate::mbox::{CLASS_NAME, Mbox};
+    use rsemu_core::error::Result;
+    use rsemu_core::hosts::{Captured, HostKind, HostObjects};
+    use rsemu_core::machine::{BuildOptions, Machine};
 
     /// Replace `bcm2835.mbox`'s constructor in `options` with one that keeps
     /// a handle, leaving every other class alone.
     ///
     /// # Errors
     ///
-    /// [`crate::core::Error::Config`] if something else has already claimed this
+    /// [`rsemu_core::Error::Config`] if something else has already claimed this
     /// build's capture table.
     pub fn install(options: &mut BuildOptions) -> Result<()> {
         let seen: Arc<Captured<Mbox>> =
@@ -131,22 +131,24 @@ pub mod capture {
     }
 }
 
-/// This adapter's [`DisplayHook`](crate::host::display::DisplayHook): how a
+/// This adapter's [`DisplayHook`](rsemu_core::host::display::DisplayHook): how a
 /// frontend finds the VideoCore framebuffer without naming the family.
-pub const HOOK: crate::host::display::DisplayHook = crate::host::display::DisplayHook::new(
-    "bcm2835.mbox",
-    crate::host::display::DisplayHook::FRAMEBUFFER,
-    capture::install,
-    take_hook,
-);
+pub const HOOK: rsemu_core::host::display::DisplayHook =
+    rsemu_core::host::display::DisplayHook::new(
+        "bcm2835.mbox",
+        rsemu_core::host::display::DisplayHook::FRAMEBUFFER,
+        capture::install,
+        take_hook,
+    );
 
 /// [`HOOK`]'s `take`: the adapter, boxed.
 fn take_hook(
-    hosts: &crate::core::hosts::HostObjects,
-    machine: &crate::machine::Machine,
-) -> Option<alloc::boxed::Box<dyn crate::host::display::Scanout>> {
-    capture::take(hosts, machine)
-        .map(|s| alloc::boxed::Box::new(s) as alloc::boxed::Box<dyn crate::host::display::Scanout>)
+    hosts: &rsemu_core::hosts::HostObjects,
+    machine: &rsemu_core::machine::Machine,
+) -> Option<alloc::boxed::Box<dyn rsemu_core::host::display::Scanout>> {
+    capture::take(hosts, machine).map(|s| {
+        alloc::boxed::Box::new(s) as alloc::boxed::Box<dyn rsemu_core::host::display::Scanout>
+    })
 }
 
 #[cfg(test)]

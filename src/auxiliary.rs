@@ -38,7 +38,7 @@
 //! # The mini UART
 //!
 //! Eight-deep FIFOs each way on the character-device seam
-//! ([`host::chardev`](crate::host::chardev)), the way `uart.pl011` is: a
+//! ([`rsemu_core::host::chardev`]), the way `uart.pl011` is: a
 //! byte written to `AUX_MU_IO` is offered to the host port at once and stays
 //! in the transmit FIFO if the port will not take it, so a guest that floods
 //! the console waits on `LSR` bit 5 exactly as on the part. The receive FIFO
@@ -127,18 +127,18 @@ use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use crate::bus::spi::{ChipSelect, SpiBus, buses};
-use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
-use crate::core::error::{BusError, Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::sched::{Budget, Consumed};
-use crate::core::space::{AccessConstraints, MemAttrs, MemOps, MemResult, Region, RegionRef};
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::core::value::Width;
-use crate::core::wire::{Level, WireSource};
-use crate::host::chardev::{CharDevice, ports};
-use crate::machine::realize::Instance;
+use rsemu_bus::spi::{ChipSelect, SpiBus, buses};
+use rsemu_core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
+use rsemu_core::error::{BusError, Error, Result};
+use rsemu_core::host::chardev::{CharDevice, ports};
+use rsemu_core::machine::realize::Instance;
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::sched::{Budget, Consumed};
+use rsemu_core::space::{AccessConstraints, MemAttrs, MemOps, MemResult, Region, RegionRef};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use rsemu_core::value::Width;
+use rsemu_core::wire::{Level, WireSource};
 
 /// The class name a machine description writes.
 pub const CLASS_NAME: &str = "bcm2835.aux";
@@ -1035,7 +1035,7 @@ impl Instance for Aux {}
 /// # Errors
 ///
 /// If something already claimed the name.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -1044,14 +1044,14 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// If the name is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(Aux::new(props)?)))
 }
 
 /// The validator's view of this class.
 #[must_use]
-pub fn schema() -> crate::machine::validate::ClassSchema {
-    use crate::machine::validate::{ClassSchema, PortDir, PropSchema};
+pub fn schema() -> rsemu_core::machine::validate::ClassSchema {
+    use rsemu_core::machine::validate::{ClassSchema, PortDir, PropSchema};
     ClassSchema::new(CLASS_NAME)
         .prop(PropSchema::new("port", ValueKind::Str))
         .prop(PropSchema::new("spi1-bus", ValueKind::Str))
@@ -1064,11 +1064,11 @@ pub fn schema() -> crate::machine::validate::ClassSchema {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bus::spi::{Format, SpiSlave};
-    use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
-    use crate::core::sync::{AtomicU32, Ordering};
-    use crate::core::wire::{Wire, WireId, WireIdAllocator, WireSink};
-    use crate::host::chardev::CharPort;
+    use rsemu_bus::spi::{Format, SpiSlave};
+    use rsemu_core::host::chardev::CharPort;
+    use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
+    use rsemu_core::sync::{AtomicU32, Ordering};
+    use rsemu_core::wire::{Wire, WireId, WireIdAllocator, WireSink};
 
     /// A slave that answers each word with its complement and records the
     /// traffic: select edges as -1/-2, words as themselves.

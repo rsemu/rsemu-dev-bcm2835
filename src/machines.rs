@@ -5,7 +5,7 @@
 
 // Every board is optional; a build with none still compiles this module.
 #[allow(unused_imports)]
-use crate::machine::{BuiltinImage, Catalog, CatalogEntry};
+use rsemu_core::machine::{BuiltinImage, Catalog, CatalogEntry};
 
 /// A Raspberry Pi Zero: a Broadcom BCM2835 with its ARM1176JZF-S and 512 MiB,
 /// the board SeedSigner runs on. The SD card (`--drive sd=...`) boots as the
@@ -41,23 +41,23 @@ pub static SEEDSIGNER: CatalogEntry = CatalogEntry {
 /// If a board or template of the same name and different text is already in
 /// the catalog, or registering a family fails.
 #[allow(unused_variables)]
-pub(crate) fn register(c: &mut Catalog) -> crate::core::Result<()> {
+pub(crate) fn register(c: &mut Catalog) -> rsemu_core::Result<()> {
     #[cfg(feature = "machine-raspi0")]
     {
-        crate::cpu::arm::register(c)?;
-        crate::dev::platform::register(c)?;
-        crate::dev::storage::register(c)?;
-        crate::dev::usb::register(c)?;
+        rsemu_cpu_arm::register(c)?;
+        rsemu_dev_platform::register(c)?;
+        rsemu_dev_storage::register(c)?;
+        rsemu_dev_usb::register(c)?;
         c.add_machine(&RASPI0)?;
     }
     #[cfg(feature = "machine-seedsigner")]
     {
-        crate::cpu::arm::register(c)?;
-        crate::dev::display::register(c)?;
-        crate::dev::periph::register(c)?;
-        crate::dev::platform::register(c)?;
-        crate::dev::storage::register(c)?;
-        crate::dev::usb::register(c)?;
+        rsemu_cpu_arm::register(c)?;
+        rsemu_dev_display::register(c)?;
+        rsemu_dev_periph::register(c)?;
+        rsemu_dev_platform::register(c)?;
+        rsemu_dev_storage::register(c)?;
+        rsemu_dev_usb::register(c)?;
         c.add_machine(&SEEDSIGNER)?;
     }
     Ok(())

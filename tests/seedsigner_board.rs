@@ -12,12 +12,13 @@
 
 mod common;
 
-use crate::common::host::display::Scanout;
-use crate::common::host::display::Surface;
-use crate::common::host::display::panel::{PanelScanout, capture};
-use crate::common::machine::{Machine, catalog};
+use crate::common::catalog;
+use rsemu_core::host::display::Scanout;
+use rsemu_core::host::display::Surface;
+use rsemu_core::machine::Machine;
 use rsemu_core::space::MemAttrs;
 use rsemu_core::value::Width;
+use rsemu_dev_display::lcd::panel_display::{PanelScanout, capture};
 
 const GPIO: u64 = 0x2020_0000;
 const GPFSEL2: u64 = GPIO + 0x08;
@@ -62,8 +63,7 @@ fn board() -> Board {
         .with_media("kernel", &[0xfe, 0xff, 0xff, 0xea][..]);
     capture::install(&mut options).expect("the panel capture");
     let registry = catalog::registry().expect("a registry");
-    let machine = match crate::common::machine::build(entry.name, entry.source, &registry, &options)
-    {
+    let machine = match rsemu_core::machine::build(entry.name, entry.source, &registry, &options) {
         Ok(m) => m,
         Err(e) => panic!("seedsigner does not build: {e}"),
     };
@@ -210,7 +210,7 @@ fn seedsigner_os_draws_on_the_hat() {
         .expect("the drive slot");
     capture::install(&mut options).expect("the panel capture");
     let registry = catalog::registry().expect("a registry");
-    let mut machine = crate::common::machine::build(entry.name, entry.source, &registry, &options)
+    let mut machine = rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
         .unwrap_or_else(|e| panic!("seedsigner does not build: {e}"));
     let screen = capture::take(&options.realize.hosts).expect("the HAT's panel");
     let mut lit = 0usize;
@@ -247,7 +247,7 @@ fn seedsigner_os_draws_on_the_hat() {
         }
     }
     if let Ok(png) = std::env::var("RSEMU_SEEDSIGNER_PNG") {
-        let bytes = crate::common::host::display::png::encode(&s).expect("a PNG");
+        let bytes = rsemu_host::display::png::encode(&s).expect("a PNG");
         std::fs::write(&png, bytes).expect("the PNG");
     }
     // The low 128 MiB, where the kernel's log ring is, for `strings`.
@@ -267,7 +267,7 @@ fn seedsigner_os_draws_on_the_hat() {
         .expect("a keypad port")
         .expect("the HAT opened it");
     let before = s.hash();
-    let tap = |machine: &mut crate::common::machine::Machine, name: &str| {
+    let tap = |machine: &mut rsemu_core::machine::Machine, name: &str| {
         keys.press(name, true);
         machine
             .run_for(GlobalTime::from_nanos(300_000_000))
@@ -310,7 +310,7 @@ fn seedsigner_os_draws_on_the_hat() {
         }
     }
     if let Ok(png) = std::env::var("RSEMU_SEEDSIGNER_SCAN_PNG") {
-        let bytes = crate::common::host::display::png::encode(&s).expect("a PNG");
+        let bytes = rsemu_host::display::png::encode(&s).expect("a PNG");
         std::fs::write(&png, bytes).expect("the PNG");
     }
     assert!(
