@@ -142,7 +142,7 @@ pub mod machines;
 ///
 /// If another family already claimed one of the classes or migration steps.
 pub fn register(c: &mut crate::machine::Catalog) -> crate::core::Result<()> {
-    c.family("dev-bcm2835", |c| {
+    c.versioned_family("dev-bcm2835", crate::VERSION, |c| {
         c.add_classes(register_classes, bind, schemas())?;
         c.add_display_hook(display::HOOK);
         machines::register(c)?;
