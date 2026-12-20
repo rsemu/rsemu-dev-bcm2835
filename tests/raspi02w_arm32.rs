@@ -11,15 +11,18 @@ use rsemu_core::value::Width;
 const LOCAL: u64 = 0x4000_0000;
 
 fn board(code: &[u32], dtb: bool) -> Machine {
-    build(code, dtb).unwrap()
+    build(code, dtb, "interp").unwrap()
 }
 
-fn build(code: &[u32], dtb: bool) -> rsemu_core::Result<Machine> {
+fn build(code: &[u32], dtb: bool, engine: &str) -> rsemu_core::Result<Machine> {
     let mut catalog = Catalog::new();
     rsemu_dev_bcm2835::register(&mut catalog)?;
     let entry = catalog.machine("raspi02w-arm32").unwrap();
     let bytes: Vec<_> = code.iter().flat_map(|word| word.to_le_bytes()).collect();
-    let mut options = catalog.build_options().with_media("kernel", bytes);
+    let mut options = catalog
+        .build_options()
+        .with_param("engine", engine)
+        .with_media("kernel", bytes);
     if dtb {
         let mut writer = FdtWriter::new();
         writer.begin_node("");
@@ -156,4 +159,47 @@ fn arm32_unmasked_physical_timer_enters_irq_and_returns_from_wfi() {
     assert_eq!(read(&m, 0x3000), 2);
     assert_eq!(read(&m, 0x3004), 42);
     assert_eq!(read(&m, LOCAL + 0x60), 0);
+}
+
+#[test]
+fn pending_physical_timer_survives_restore_before_local_irq_is_routed() {
+    // Let the comparator expire while the local input is disabled.
+    // WFI cannot wake until we route CNTPNS to the core's IRQ.
+    let engine = if cfg!(feature = "cpu-arm-aprofile-lift") {
+        "jit-host"
+    } else {
+        "interp"
+    };
+    let mut m = build(
+        &[
+            0xe3a0_5a03, // mov r5,#0x3000
+            0xe3a0_0014, // mov r0,#20
+            0xee0e_0f12, // CNTP_TVAL
+            0xe3a0_0001, // mov r0,#1
+            0xee0e_0f32, // CNTP_CTL
+            0xe320_f003, // wfi
+            0xe3a0_002a, // mov r0,#42
+            0xe585_0004, // str r0,[r5,#4]
+            0xe3a0_0000, // mov r0,#0
+            0xee0e_0f32, // CNTP_CTL
+            0xeaff_fffe, // b .
+        ],
+        false,
+        engine,
+    )
+    .unwrap();
+    run(&mut m);
+    let saved = m.save().unwrap();
+    for restore in [false, true] {
+        if restore {
+            m.load(&saved).unwrap();
+        }
+        assert_eq!(read(&m, 0x3004), 0);
+        assert_eq!(read(&m, LOCAL + 0x60), 0);
+        write(&m, LOCAL + 0x40, 2);
+        assert_eq!(read(&m, LOCAL + 0x60), 2);
+        run(&mut m);
+        assert_eq!(read(&m, 0x3004), 42);
+        assert_eq!(read(&m, LOCAL + 0x60), 0);
+    }
 }
