@@ -1,0 +1,99 @@
+//! An A32 guest draws a pixel on the Waveshare HAT and polls its switches.
+//! Addresses are the BCM2837 equivalents of tests/seedsigner_board.rs,
+//! commands from Sitronix's ST7789VW datasheet §9.
+#![cfg(all(feature = "machine-seedsigner-pi02w", feature = "std"))]
+
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::host::display::{Scanout, Surface};
+use rsemu_core::machine::{Catalog, Machine};
+use rsemu_core::space::MemAttrs;
+use rsemu_core::value::Width;
+use rsemu_dev_display::lcd::panel_display::capture;
+
+fn kernel() -> Vec<u8> {
+    // llvm-mc -triple=armv8a-none-eabi. Each word at 0x8100 holds a
+    // command or a data byte (+0x100). 0x200 terminates the stream.
+    let mut words: Vec<u32> = vec![
+        0xe3a0_0000, // mov r0,#0
+        0xe343_0f20, // movt r0,#0x3f20         GPIO
+        0xe280_1901, // add r1,r0,#0x4000       SPI0
+        0xe3a0_2c81, // mov r2,#0x8100
+        0xe3a0_3902, // mov r3,#0x8000
+        0xe580_3008, // str r3,[r0,#8]          GPIO25 output
+        0xe3a0_30b0, // mov r3,#0xb0
+        0xe581_3000, // str r3,[r1]             CLEAR | TA
+        0xe3a0_3402, // mov r3,#(1<<25)
+        0xe492_4004, // next: ldr r4,[r2],#4
+        0xe354_0c02, // cmp r4,#0x200
+        0x0a00_0006, // beq done
+        0xe314_0c01, // tst r4,#0x100
+        0x0580_3028, // streq r3,[r0,#0x28]     GPCLR0
+        0x1580_301c, // strne r3,[r0,#0x1c]     GPSET0
+        0xe204_40ff, // and r4,r4,#255
+        0xe581_4004, // str r4,[r1,#4]          FIFO
+        0xe591_5004, // ldr r5,[r1,#4]
+        0xeaff_fff5, // b next
+        0xe3a0_3000, // done: mov r3,#0
+        0xe581_3000, // str r3,[r1]
+        0xe3a0_2a02, // mov r2,#0x2000
+        0xe590_3034, // poll: ldr r3,[r0,#0x34] GPLEV0
+        0xe582_3000, // str r3,[r2]
+        0xeaff_fffc, // b poll
+    ];
+    words.resize(0x100 / 4, 0);
+    words.extend([
+        0x11, 0x3a, 0x155, 0x21, // SLPOUT, COLMOD RGB565, INVON
+        0x2a, 0x100, 0x10a, 0x100, 0x10a, // CASET x=10
+        0x2b, 0x100, 0x114, 0x100, 0x114, // RASET y=20
+        0x2c, 0x1f8, 0x100, // RAMWR pure red
+        0x29, 0x200, // DISPON, end
+    ]);
+    words.into_iter().flat_map(u32::to_le_bytes).collect()
+}
+
+fn poll(m: &mut Machine) -> u64 {
+    m.step_until(m.now().saturating_add(GlobalTime::from_nanos(5_000)))
+        .unwrap();
+    m.space("mem")
+        .unwrap()
+        .read(0x2000, Width::U32, MemAttrs::DEBUG)
+        .unwrap()
+}
+
+#[test]
+fn arm32_guest_drives_spi0_and_reads_all_eight_active_low_switches() {
+    let mut catalog = Catalog::new();
+    rsemu_dev_bcm2835::register(&mut catalog).unwrap();
+    let entry = catalog.machine("seedsigner-pi02w").unwrap();
+    let mut options = catalog.build_options().with_media("kernel", kernel());
+    capture::install(&mut options).unwrap();
+    let mut machine =
+        rsemu_core::machine::build(entry.name, entry.source, catalog.registry(), &options).unwrap();
+    let screen = capture::take(&options.realize.hosts).unwrap();
+    let keys = rsemu_dev_periph::keypad::keys::get(&options.realize.hosts, "keypad")
+        .unwrap()
+        .unwrap();
+    let buttons = [
+        ("up", 6),
+        ("down", 19),
+        ("left", 5),
+        ("right", 26),
+        ("press", 13),
+        ("key1", 21),
+        ("key2", 20),
+        ("key3", 16),
+    ];
+    let mask: u64 = buttons.iter().map(|(_, pin)| 1u64 << pin).sum();
+    assert_eq!(poll(&mut machine) & mask, mask);
+    let mut s = Surface::for_scanout(&screen);
+    screen.capture(&mut s);
+    // Anticlockwise mount maps glass (10,20) to screen (20,229).
+    assert!(matches!(s.get(20,229), Some([r,0,0]) if r >= 0xf8));
+    assert_eq!(s.get(20, 228), Some([0, 0, 0]));
+    for (name, pin) in buttons {
+        assert!(keys.press(name, true));
+        assert_eq!(poll(&mut machine) & mask, mask & !(1u64 << pin), "{name}");
+        assert!(keys.press(name, false));
+        assert_eq!(poll(&mut machine) & mask, mask, "{name}");
+    }
+}

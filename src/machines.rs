@@ -55,6 +55,17 @@ pub static SEEDSIGNER: CatalogEntry = CatalogEntry {
     source: include_str!("../machines/seedsigner.machine"),
 };
 
+/// The Zero 2 W in AArch32 with the same Waveshare 1.3″ LCD HAT as the
+/// original SeedSigner board. The 32-bit boot media slots are inherited.
+#[cfg(feature = "machine-seedsigner-pi02w")]
+#[cfg_attr(docsrs, doc(cfg(feature = "machine-seedsigner-pi02w")))]
+pub static SEEDSIGNER_PI02W: CatalogEntry = CatalogEntry {
+    name: "seedsigner-pi02w",
+    summary: "Raspberry Pi Zero 2 W in AArch32 with the Waveshare 1.3″ ST7789 joystick HAT",
+    media: &["kernel", "dtb", "cmdline", "config"],
+    source: include_str!("../machines/seedsigner-pi02w.machine"),
+};
+
 /// Add this family's boards, chip templates and built-in images to `c`, and
 /// register the families the boards' descriptions name.
 ///
@@ -95,6 +106,11 @@ pub(crate) fn register(c: &mut Catalog) -> rsemu_core::Result<()> {
         rsemu_dev_storage::register(c)?;
         rsemu_dev_usb::register(c)?;
         c.add_machine(&SEEDSIGNER)?;
+    }
+    #[cfg(feature = "machine-seedsigner-pi02w")]
+    {
+        rsemu_dev_display::register(c)?;
+        c.add_machine(&SEEDSIGNER_PI02W)?;
     }
     Ok(())
 }

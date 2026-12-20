@@ -28,6 +28,25 @@ targets 32-bit ARM. Booting the full image is unverified. The existing
 `seedsigner` board uses the original Zero. These two bare boards have
 no HAT, Wi-Fi or Bluetooth model.
 
+## Waveshare HAT
+
+Enable `machine-seedsigner-pi02w` for
+[`seedsigner-pi02w`](../../machines/seedsigner-pi02w.machine). It extends
+`raspi02w-arm32` and accepts the same `kernel`, `config`, `dtb` and
+`cmdline` media slots and `sd` drive.
+
+```sh
+rsemu run seedsigner-pi02w --media kernel=kernel7.img --window
+rsemu run seedsigner-pi02w --drive sd=card.img --window
+```
+
+The 240 × 240 ST7789 display uses SPI0 chip select 0 and GPIO25 for
+data/command. Reset and backlight pins remain unwired, as on the
+[original Zero HAT](../../machines/seedsigner.machine).
+Use the arrow keys and Return for the five-way joystick and 1–3 for
+the three buttons. These active-low inputs use GPIO6, 19, 5, 26 and 13
+(up, down, left, right and press) and GPIO21, 20 and 16 (keys 1–3).
+
 ## Firmware hand-off
 
 The [boot device](../../src/boot.rs) reads the card's FAT partition. It
@@ -100,6 +119,10 @@ their fixed rate. Writing the local counter does not change the CPUs'
 architectural counters. PMU, AXI, secure and hypervisor sources are unwired.
 
 ## Verification
+
+`cargo test --all-features --test seedsigner_pi02w` runs a synthetic
+A32 guest that writes a red pixel to the mounted display over SPI0 and
+reads all eight switches through the relocated GPIO registers.
 
 `cargo test --all-features --test raspi02w_arm32` checks masked SVC entry,
 all four MPIDRs, mailbox 3 and SEV, physical and virtual timer routing,

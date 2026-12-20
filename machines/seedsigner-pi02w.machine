@@ -1,0 +1,33 @@
+# Raspberry Pi Zero 2 W in AArch32 with the Waveshare 1.3" LCD HAT.
+# The Waveshare header assignment, mounting and pull-ups are the same
+# as in seedsigner.machine. GPIO27 (reset) and GPIO24 (backlight) remain
+# disconnected on both models. See docs/platforms/raspi02w.md.
+#
+#   rsemu run seedsigner-pi02w --media kernel=kernel7.img --window
+#   rsemu run seedsigner-pi02w --drive sd=card.img --window
+
+include "raspi02w-arm32.machine"
+
+machine "seedsigner-pi02w" extends "raspi02w-arm32" {
+  object lcd "sitronix.st77xx" {
+    variant = "st7789", interface = "spi4", glass = "normally-black"
+    mount = "anticlockwise"
+    width = 240, height = 240, col-offset = 0, row-offset = 0
+    bus = "spi0", cs = 0
+  }
+  wire gpio.out25 -> lcd.dc
+
+  object buttons "keypad.matrix" {
+    rows = 1, cols = 8
+    layout = "up,down,left,right,press,key1,key2,key3"
+  }
+  wire gnd -> buttons.row0
+  wire buttons.col0 -> gpio.in6  { pull = "up" }
+  wire buttons.col1 -> gpio.in19 { pull = "up" }
+  wire buttons.col2 -> gpio.in5  { pull = "up" }
+  wire buttons.col3 -> gpio.in26 { pull = "up" }
+  wire buttons.col4 -> gpio.in13 { pull = "up" }
+  wire buttons.col5 -> gpio.in21 { pull = "up" }
+  wire buttons.col6 -> gpio.in20 { pull = "up" }
+  wire buttons.col7 -> gpio.in16 { pull = "up" }
+}

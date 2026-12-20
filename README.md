@@ -38,10 +38,22 @@ fn main() -> rsemu_core::Result<()> {
 ```
 
 Component features include `dev-bcm2835`, `dev-bcm2836-local`, `machine-raspi0`,
-`machine-seedsigner`, `machine-raspi02w` and `machine-raspi02w-arm32`.
+`machine-seedsigner`, `machine-raspi02w`, `machine-raspi02w-arm32` and
+`machine-seedsigner-pi02w`.
 The [Zero 2 W](docs/platforms/raspi02w.md) has separate machines for
 AArch64 at EL1 (`raspi02w`) and an AArch32 subset in SVC mode
-(`raspi02w-arm32`).
+(`raspi02w-arm32`). The latter also has a `seedsigner-pi02w` variant with
+the Waveshare 1.3″ LCD HAT. Supply a 32-bit kernel through the media
+slot or a FAT boot partition on the SD drive.
+
+```sh
+rsemu run seedsigner-pi02w --media kernel=kernel7.img --window
+rsemu run seedsigner-pi02w --drive sd=card.img --window
+```
+
+The HAT and boot hand-off have synthetic tests. A full OS boot remains
+unverified.
+
 The default features are `std` and `dev-bcm2835`. See [Cargo.toml](Cargo.toml)
 for the full feature list. For a `no_std` build with `alloc`, set
 `default-features = false` on both dependencies and keep the component features

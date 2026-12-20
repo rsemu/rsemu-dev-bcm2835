@@ -110,6 +110,9 @@ jit-arm64 = ["jit", "std", "rsemu-cpu-arm?/jit-arm64"]
 # than copying it. Adds no dependencies.
 machine-seedsigner = ["machine-raspi0", "rsemu-dev-display", "rsemu-dev-display/dev-st77xx", "rsemu-dev-periph/dev-keypad-matrix", "dev-bcm2835", "rsemu-bus/bus-i2c", "rsemu-bus/bus-i8080", "rsemu-bus/bus-spi", "rsemu-bus/bus-uart", "rsemu-bus/bus-usb", "rsemu-cpu-arm", "rsemu-cpu-arm/cpu-arm-aprofile", "rsemu-cpu-arm/cpu-arm-aprofile-vfp", "rsemu-dev-platform/dev-arm", "rsemu-dev-periph/dev-camera", "rsemu-core/dev-fdt", "rsemu-core/dev-medium", "rsemu-dev-storage/dev-sd-card", "rsemu-dev-usb", "rsemu-dev-usb/dev-usb-dwc2", "rsemu-dev-usb/dev-usb-hid"]
 
+# Same Waveshare display, joystick and three buttons on the 32-bit Zero 2 W.
+machine-seedsigner-pi02w = ["machine-raspi02w-arm32", "rsemu-dev-display", "rsemu-dev-display/dev-st77xx", "rsemu-dev-periph/dev-keypad-matrix", "rsemu-bus/bus-i8080"]
+
 # Pulls in `std`. Without it the crate is `no_std + alloc`, which CI builds on
 # every commit — the emulation core must never depend on `std` (ROADMAP.md §0).
 std = ["rsemu-bus?/std", "rsemu-core?/std", "rsemu-cpu-arm?/std", "rsemu-dev-display?/std", "rsemu-dev-periph?/std", "rsemu-dev-platform?/std", "rsemu-dev-storage?/std", "rsemu-dev-usb?/std"]
