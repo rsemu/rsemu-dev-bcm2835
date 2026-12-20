@@ -28,8 +28,8 @@ With the optional `cpu-arm-aprofile-neon` feature enabled, set
 four cores. The default CPU stays `cortex-a53-a32`. The optional
 [CPU preset](https://github.com/rsemu/rsemu-cpu-arm#optional-aarch32-integer-simd)
 supports logical operations, integer arithmetic and comparisons, modified
-immediate constants, copies between core registers and vector lanes,
-and contiguous VLD1/VST1 transfers. Unsupported SIMD instructions
+immediate constants, core and lane transfers, byte table lookups,
+vector extraction and contiguous VLD1/VST1 transfers. Unsupported SIMD instructions
 still trap. A guest requiring full NEON support may fail.
 
 ```sh
@@ -163,9 +163,13 @@ RSEMU_RASPI02W_IMAGE=/path/to/seedsigner_os.0.8.8.pi02w.img \
 ```
 
 Continuing past that checkpoint, Linux detects `mmcblk0: p1` and reports
-`Run /init as init process`. The first userspace process encounters an
-unsupported Advanced SIMD data processing instruction and dies with
-`SIGILL`. Linux then panics and the HAT display stays blank. The optional
-integer SIMD preset gets further into `/init` but also stops with `SIGILL`
-before drawing on the display. The synthetic tests exercise the panel
-and the SIMD subset independently.
+`Run /init as init process`. On the default preset, the first userspace
+process encounters an unsupported Advanced SIMD instruction and dies
+with `SIGILL`.
+
+With `cpu-model=cortex-a53-a32-simd`, the guest executes vector instructions
+and makes two system calls. An instruction fetch in the null page then
+faults. Linux reports the death of `init` with `SIGSEGV`. The cause of
+that fetch remains unknown. Both runs end in a kernel panic before the
+HAT display lights up. The synthetic tests exercise the panel and the SIMD
+subset independently.
