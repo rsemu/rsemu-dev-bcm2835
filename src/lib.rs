@@ -11,6 +11,7 @@
 //!
 //! | Module | Class | Covers |
 //! | --- | --- | --- |
+//! | `local` | `bcm2836.local` | the optional four-core ARM-local interrupt controller, mailboxes and timer |
 //! | [`intc`] | `bcm2835.intc` | the ARM interrupt controller: 64 GPU and 8 ARM sources, the shortcut bits, one FIQ source |
 //! | [`systimer`] | `bcm2835.systimer` | the System Timer: a 64-bit 1 MHz counter and four compare channels, lazily advanced |
 //! | [`armtimer`] | `bcm2835.armtimer` | the ARM Timer: an SP804-style down-counter on the APB clock with a pre-divider and a free-running counter |
@@ -68,6 +69,8 @@ pub mod emmc;
 pub mod fat;
 pub mod gpio;
 pub mod intc;
+#[cfg(feature = "dev-bcm2836-local")]
+pub mod local;
 pub mod mbox;
 pub mod pm;
 pub mod pwm;
@@ -128,6 +131,8 @@ pub fn register_classes(registry: &mut rsemu_core::Registry) -> Result<()> {
     emmc::register(registry)?;
     gpio::register(registry)?;
     intc::register(registry)?;
+    #[cfg(feature = "dev-bcm2836-local")]
+    local::register(registry)?;
     mbox::register(registry)?;
     pm::register(registry)?;
     pwm::register(registry)?;
@@ -153,6 +158,8 @@ pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     emmc::bind(bindings)?;
     gpio::bind(bindings)?;
     intc::bind(bindings)?;
+    #[cfg(feature = "dev-bcm2836-local")]
+    local::bind(bindings)?;
     mbox::bind(bindings)?;
     pm::bind(bindings)?;
     pwm::bind(bindings)?;
@@ -176,6 +183,8 @@ pub fn schemas() -> Vec<ClassSchema> {
         emmc::schema(),
         gpio::schema(),
         intc::schema(),
+        #[cfg(feature = "dev-bcm2836-local")]
+        local::schema(),
         mbox::schema(),
         pm::schema(),
         pwm::schema(),

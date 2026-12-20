@@ -78,6 +78,10 @@ default = ["std", "dev-bcm2835"]
 # `userland` headers. `no_std + alloc`, no dependencies.
 dev-bcm2835 = ["dep:rsemu-core", "dep:rsemu-bus", "dep:rsemu-dev-storage", "rsemu-dev-storage/dev-sd-card", "rsemu-core/dev-fdt", "rsemu-bus/bus-uart", "rsemu-bus/bus-spi", "rsemu-bus/bus-i2c", "dep:rsemu-dev-periph", "rsemu-dev-periph/dev-camera", "rsemu-core/dev-medium"]
 
+# ARM-local interrupt router, mailboxes and timer shared by four cores on
+# BCM2836 and BCM2837. Uses the existing scheduler and wires.
+dev-bcm2836-local = ["dev-bcm2835"]
+
 # The `raspi0` board (machines/raspi0.machine): a Raspberry Pi Zero -- a
 # BCM2835 with its ARM1176JZF-S (ARMv6KZ, VFPv2, the VMSAv6 MMU), 512 MiB of
 # SDRAM split with the VideoCore, the PL011 and mini UART, and an SD card

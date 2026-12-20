@@ -368,3 +368,12 @@ fn a_snapshot_round_trips_mid_transfer() {
     other.kick();
     assert_eq!(r(&other, 0x500 + TXFR_LEN), 0, "it carries on after a load");
 }
+
+#[test]
+fn relocated_peripherals_keep_the_same_video_core_bus_addresses() {
+    assert_eq!(translate(0x7e20_1000, 0x3f00_0000), 0x3f20_1000);
+    for alias in [0, 0x4000_0000, 0x8000_0000, 0xc000_0000] {
+        assert_eq!(translate(alias | 0x1234, 0x3f00_0000), 0x1234);
+    }
+    assert!(Dma::new(&Props::new().with("peripheral-base", 0x3f00_1234u64)).is_err());
+}

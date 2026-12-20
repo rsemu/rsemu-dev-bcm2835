@@ -132,10 +132,10 @@ use alloc::string::{String, ToString};
 use alloc::sync::{Arc, Weak};
 use alloc::vec::Vec;
 
-use rsemu_core::device::{Device, DeviceClass, RealizeCtx, ResetKind, SinkPin};
+use rsemu_core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind, SinkPin};
 use rsemu_core::error::{BusError, Error, Result};
 use rsemu_core::machine::realize::{BindCtx, Instance};
-use rsemu_core::props::Props;
+use rsemu_core::props::{Props, ValueKind};
 use rsemu_core::sched::{Budget, Consumed};
 use rsemu_core::space::{
     AccessConstraints, AddressSpace, MemAttrs, MemOps, MemResult, Region, RegionRef, RequesterId,
@@ -233,8 +233,12 @@ const fn is_lite(n: usize) -> bool {
 /// aliases, which the top two bits select.
 #[must_use]
 pub const fn bus_to_phys(bus: u32) -> u32 {
+    translate(bus, 0x2000_0000)
+}
+
+const fn translate(bus: u32, peripheral_base: u32) -> u32 {
     if bus & 0xff00_0000 == 0x7e00_0000 {
-        0x2000_0000 | (bus & 0x00ff_ffff)
+        peripheral_base | (bus & 0x00ff_ffff)
     } else {
         bus & 0x3fff_ffff
     }
@@ -381,6 +385,7 @@ enum Step {
 }
 
 struct Shared {
+    peripheral_base: u32,
     state: Mutex<State>,
     /// The request levels, outside the state lock: a peripheral drives them
     /// from inside an access this engine made.
@@ -464,12 +469,12 @@ impl Shared {
 
     /// Perform one beat on the bus. `Err` only for a read that faulted; a
     /// retry propagates as `Err(BusError::Retry)`.
-    fn perform(space: &AddressSpace, b: Beat, attrs: MemAttrs) -> MemResult {
+    fn perform(&self, space: &AddressSpace, b: Beat, attrs: MemAttrs) -> MemResult {
         if b.ti & TI_SRC_IGNORE != 0 {
             // Zero write strobes: nothing lands.
             return Ok(());
         }
-        let src = bus_to_phys(b.src);
+        let src = translate(b.src, self.peripheral_base);
         let mut data = [0u8; 4];
         if b.ti & TI_SRC_INC != 0 && (b.bytes < 4 || src & 3 != 0) {
             for (i, byte) in data.iter_mut().enumerate().take(b.bytes as usize) {
@@ -481,7 +486,7 @@ impl Shared {
         if b.ti & TI_DEST_IGNORE != 0 {
             return Ok(());
         }
-        let dst = bus_to_phys(b.dst);
+        let dst = translate(b.dst, self.peripheral_base);
         let wrote = if b.ti & TI_DEST_INC != 0 && (b.bytes < 4 || dst & 3 != 0) {
             (0..b.bytes as usize).try_for_each(|i| {
                 space.write(
@@ -587,7 +592,7 @@ impl Shared {
                         return;
                     }
                     blocks += 1;
-                    let base = bus_to_phys(addr);
+                    let base = translate(addr, self.peripheral_base);
                     let mut cb = [0u32; 8];
                     let mut fault = None;
                     for (i, w) in cb.iter_mut().enumerate() {
@@ -618,7 +623,7 @@ impl Shared {
                         return;
                     }
                     bytes += u64::from(beat.bytes);
-                    let result = Self::perform(space, beat, attrs);
+                    let result = self.perform(space, beat, attrs);
                     let mut s = self.state.lock();
                     let c = &mut s.ch[n];
                     if c.epoch != epoch || !c.loaded {
@@ -877,22 +882,33 @@ pub struct Dma {
 }
 
 impl Dma {
-    /// Build one from machine-description properties. It takes none: the
-    /// space it masters is the object's `space = …`, bound by the machine
-    /// layer.
+    /// Build one from machine-description properties. The ARM address
+    /// of the 16 MiB peripheral window defaults to the BCM2835 mapping.
     ///
     /// # Errors
     ///
-    /// [`Error::Property`] if a property was given.
+    /// [`Error::Property`] for a misaligned base or an invalid property.
     pub fn new(props: &Props) -> Result<Dma> {
-        props.reader().finish()?;
-        Ok(Dma::create())
+        let mut reader = props.reader();
+        let base = reader.or_addr("peripheral-base", 0x2000_0000)?;
+        reader.finish()?;
+        if base > u64::from(u32::MAX) || !base.is_multiple_of(1 << 24) {
+            return Err(Error::Property(
+                "bcm2835.dma: peripheral-base must be a 16 MiB aligned 32-bit address".into(),
+            ));
+        }
+        Ok(Self::at_base(base as u32))
     }
 
     /// Build one with nothing bound.
     #[must_use]
     pub fn create() -> Dma {
+        Self::at_base(0x2000_0000)
+    }
+
+    fn at_base(peripheral_base: u32) -> Dma {
         let shared = Arc::new(Shared {
+            peripheral_base,
             state: Mutex::with_rank(LockRank::DEVICE, State::new()),
             dreq: AtomicU32::new(0),
             wired: AtomicU32::new(0),
@@ -959,7 +975,12 @@ pub static CLASS: DeviceClass = DeviceClass {
     name: CLASS_NAME,
     version: STATE_VERSION,
     summary: "BCM2835 DMA controller: 16 channels walking control-block chains, DREQ-paced",
-    properties: &[],
+    properties: &[PropertySpec {
+        name: "peripheral-base",
+        kind: ValueKind::Addr,
+        required: false,
+        summary: "ARM physical base of the 0x7e000000 VideoCore bus window (default 0x20000000)",
+    }],
     construct: |props| Ok(Box::new(Dma::new(props)?)),
 };
 
@@ -1111,8 +1132,9 @@ pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
 /// The validator's view of this class.
 #[must_use]
 pub fn schema() -> rsemu_core::machine::validate::ClassSchema {
-    use rsemu_core::machine::validate::{ClassSchema, PortDir};
+    use rsemu_core::machine::validate::{ClassSchema, PortDir, PropSchema};
     let mut s = ClassSchema::new(CLASS_NAME)
+        .prop(PropSchema::new("peripheral-base", ValueKind::Addr))
         .region("")
         .region("regs")
         .region("ch15");
