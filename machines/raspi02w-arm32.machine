@@ -8,10 +8,13 @@
 include "raspi02w.machine"
 
 machine "raspi02w-arm32" extends "raspi02w" {
+  # With cpu-arm-aprofile-neon the optional cortex-a53-a32-simd
+  # preset also implements a subset of integer Advanced SIMD.
+  param cpu-model = "cortex-a53-a32"
   replace object cpu0 "cpu.arm" {
     clock  = cpuclk
     space  = mem
-    cpu    = "cortex-a53-a32"
+    cpu    = cpu-model
     engine = engine
     cpu-id = 0
     cntfrq = 19200000
@@ -20,7 +23,7 @@ machine "raspi02w-arm32" extends "raspi02w" {
   replace object cpu1 "cpu.arm" {
     clock  = cpuclk
     space  = mem
-    cpu    = "cortex-a53-a32"
+    cpu    = cpu-model
     engine = engine
     cpu-id = 1
     cntfrq = 19200000
@@ -29,7 +32,7 @@ machine "raspi02w-arm32" extends "raspi02w" {
   replace object cpu2 "cpu.arm" {
     clock  = cpuclk
     space  = mem
-    cpu    = "cortex-a53-a32"
+    cpu    = cpu-model
     engine = engine
     cpu-id = 2
     cntfrq = 19200000
@@ -38,7 +41,7 @@ machine "raspi02w-arm32" extends "raspi02w" {
   replace object cpu3 "cpu.arm" {
     clock  = cpuclk
     space  = mem
-    cpu    = "cortex-a53-a32"
+    cpu    = cpu-model
     engine = engine
     cpu-id = 3
     cntfrq = 19200000

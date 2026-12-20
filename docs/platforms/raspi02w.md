@@ -22,6 +22,20 @@ short-descriptor translation and the Generic Timer. AArch32 guests
 requiring LPAE or Advanced SIMD are outside this subset. The machines
 remain in their initial execution state. Neither supports EL2 or EL3.
 
+With the optional `cpu-arm-aprofile-neon` feature enabled, set
+`cpu-model=cortex-a53-a32-simd` on `raspi02w-arm32` or
+`seedsigner-pi02w` to try a subset of integer Advanced SIMD on all
+four cores. The default CPU stays `cortex-a53-a32`. The optional
+[CPU preset](https://github.com/rsemu/rsemu-cpu-arm#optional-aarch32-integer-simd)
+supports logical operations, integer arithmetic and comparisons, modified
+immediate constants, copies between core registers and vector lanes,
+and contiguous VLD1/VST1 transfers. Unsupported SIMD instructions
+still trap. A guest requiring full NEON support may fail.
+
+```sh
+rsemu run raspi02w-arm32 -p cpu-model=cortex-a53-a32-simd --media kernel=kernel7.img
+```
+
 The SeedSigner OS `pi02w` [boot configuration](https://github.com/SeedSigner/seedsigner-os/blob/e53b517639d04141d18745c8b537d79ea33cb2d1/opt/pi02w/board/boot_config.txt)
 requests `zImage` and its [build configuration](https://github.com/SeedSigner/seedsigner-os/blob/e53b517639d04141d18745c8b537d79ea33cb2d1/configs/pi02w_defconfig)
 targets 32-bit ARM. See [verification](#verification) for the guest's
@@ -151,5 +165,7 @@ RSEMU_RASPI02W_IMAGE=/path/to/seedsigner_os.0.8.8.pi02w.img \
 Continuing past that checkpoint, Linux detects `mmcblk0: p1` and reports
 `Run /init as init process`. The first userspace process encounters an
 unsupported Advanced SIMD data processing instruction and dies with
-`SIGILL`. Linux then panics and the HAT display stays blank. The synthetic
-display test above exercises the panel independently.
+`SIGILL`. Linux then panics and the HAT display stays blank. The optional
+integer SIMD preset gets further into `/init` but also stops with `SIGILL`
+before drawing on the display. The synthetic tests exercise the panel
+and the SIMD subset independently.

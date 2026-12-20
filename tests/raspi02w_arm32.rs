@@ -203,3 +203,58 @@ fn pending_physical_timer_survives_restore_before_local_irq_is_routed() {
         assert_eq!(read(&m, LOCAL + 0x60), 0);
     }
 }
+
+/// The same CPU override works on both the bare board and the HAT.
+/// The guest enables CP10/CP11 and FPEXC, doubles 16 bytes in Q0 and
+/// stores the result, then copies one lane through R1 into Q2.
+/// MVFR1 leaves full NEON unadvertised.
+#[cfg(feature = "cpu-arm-aprofile-neon")]
+#[test]
+fn optional_integer_simd_runs_with_guest_controlled_access() {
+    let code: [u32; 15] = [
+        0xe3a0_060f, // mov r0,#0xf00000
+        0xee01_0f50, // mcr p15,0,r0,c1,c0,2
+        0xf57f_f06f, // isb
+        0xe3a0_0101, // mov r0,#(1<<30)
+        0xeee8_0a10, // vmsr fpexc,r0
+        0xe3a0_2a02, // mov r2,#0x2000
+        0xf382_0e51, // vmov.i8 q0,#0xa1
+        0xf200_0840, // vadd.i8 q0,q0,q0
+        0xf402_0a0d, // vst1.8 {d0,d1},[r2]!
+        0xeef1_1b70, // vmov.u8 r1,d1[7]
+        0xeea4_1b30, // vdup.16 q2,r1
+        0xf402_4a4d, // vst1.16 {d4,d5},[r2]!
+        0xeef6_0a10, // vmrs r0,mvfr1
+        0xe582_0000, // str r0,[r2]
+        0xeaff_fffe, // b .
+    ];
+    let mut catalog = Catalog::new();
+    rsemu_dev_bcm2835::register(&mut catalog).unwrap();
+    for name in [
+        "raspi02w-arm32",
+        #[cfg(feature = "machine-seedsigner-pi02w")]
+        "seedsigner-pi02w",
+    ] {
+        let entry = catalog.machine(name).unwrap();
+        let options = catalog
+            .build_options()
+            .with_param("cpu-model", "cortex-a53-a32-simd")
+            .with_media(
+                "kernel",
+                code.into_iter()
+                    .flat_map(u32::to_le_bytes)
+                    .collect::<Vec<_>>(),
+            );
+        let mut machine =
+            rsemu_core::machine::build(entry.name, entry.source, catalog.registry(), &options)
+                .unwrap();
+        run(&mut machine);
+        for offset in [0, 4, 8, 12] {
+            assert_eq!(read(&machine, 0x2000 + offset), 0x4242_4242);
+        }
+        for offset in [0, 4, 8, 12] {
+            assert_eq!(read(&machine, 0x2010 + offset), 0x0042_0042);
+        }
+        assert_eq!(read(&machine, 0x2020), 0x0100_0011);
+    }
+}
