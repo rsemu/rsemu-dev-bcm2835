@@ -10,6 +10,12 @@ rsemu 0.0.29. For the history of this code before 0.1.0, see
 [rsemu's changelog](https://github.com/rsemu/rsemu/blob/master/CHANGELOG.md).
 
 ## [Unreleased]
+## [0.2.7](https://github.com/rsemu/rsemu-dev-bcm2835/compare/v0.2.6...v0.2.7) - 2026-12-20
+
+### Added
+
+- *(machine)* boot a Raspberry Pi Zero 2 W at AArch64 EL1
+- *(bcm2836)* route per-core interrupts and relocate DMA peripherals
 ## [0.2.6](https://github.com/rsemu/rsemu-dev-bcm2835/compare/v0.2.5...v0.2.6) - 2026-12-20
 
 ### Fixed
