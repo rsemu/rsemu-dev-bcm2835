@@ -274,7 +274,10 @@ fn a_bare_metal_usb_host_enumerates_a_mouse_by_buffer_dma() {
 /// geometry rather than an empty reference. `usb.dwc2` is chunk version 9,
 /// which appends an empty ULPI PHY sequence on a core with no PHY, as the
 /// Zero's has none, and then an empty sequence of recorded gate edges.
-const END_STATE_HASH: u64 = 0x799a_607d_3caf_c241;
+/// `cpu.arm` is chunk version 8. The ARM1176 payload is unchanged.
+/// Comparing the old and new 20 ms snapshots byte for byte, only the
+/// version field in the chunk header changed.
+const END_STATE_HASH: u64 = 0xbdeb_8170_aaf9_b056;
 
 /// The core's sixteen registers and the CPSR, read out of its snapshot chunk
 /// (`cpu.arm` writes them first), for a progress line on a long boot.
