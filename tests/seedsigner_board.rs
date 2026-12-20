@@ -57,10 +57,17 @@ struct Board {
 /// The catalog's `seedsigner`, with `B .` as its kernel: the core parks and
 /// the test drives the peripherals.
 fn board() -> Board {
+    board_with_seed(None)
+}
+
+fn board_with_seed(seed: Option<&str>) -> Board {
     let entry = catalog::machine("seedsigner").expect("this build ships seedsigner");
     let mut options = catalog::build_options()
         .expect("the catalog agrees with itself")
         .with_media("kernel", &[0xfe, 0xff, 0xff, 0xea][..]);
+    if let Some(seed) = seed {
+        options = options.with_param("seed", seed);
+    }
     capture::install(&mut options).expect("the panel capture");
     let registry = catalog::registry().expect("a registry");
     let machine = match rsemu_core::machine::build(entry.name, entry.source, &registry, &options) {
@@ -86,6 +93,21 @@ fn write(m: &Machine, addr: u64, value: u32) {
         .expect("the memory space")
         .write(addr, Width::U32, u64::from(value), MemAttrs::DEFAULT)
         .expect("a mapped word");
+}
+
+#[test]
+fn the_inherited_raspi0_seed_selects_the_rng_stream() {
+    fn stream(seed: Option<&str>) -> [u32; 4] {
+        let m = board_with_seed(seed).machine;
+        write(&m, 0x2010_4000, 1);
+        std::array::from_fn(|_| read(&m, 0x2010_4008))
+    }
+
+    let default = stream(None);
+    assert_eq!(default, stream(Some("1")));
+    let other = stream(Some("0x123456789abcdef0"));
+    assert_ne!(default, other);
+    assert_eq!(other, stream(Some("0x123456789abcdef0")));
 }
 
 /// One byte through SPI0 with chip select 0 asserted, its echo drained so the

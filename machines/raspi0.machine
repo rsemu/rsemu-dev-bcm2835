@@ -92,6 +92,8 @@ machine "raspi0" {
   param gpu-mem = 64M
   param board-revision = 0x900093
   param serial = 0x00000000c0ffee00
+  # Select the reproducible hardware RNG stream independently of the serial.
+  param seed = 1
   param cmdline-extra = ""
   object sdram "ram" { size = 512M }
 
@@ -135,7 +137,7 @@ machine "raspi0" {
   object vchiq "bcm2835.vchiq" { clock = stclk, space = vcbus, scene = "camera" }
   object pm  "bcm2835.pm"  { clock = wdogclk }
   object cm  "bcm2835.cm"  { }
-  object rng "bcm2835.rng" { }
+  object rng "bcm2835.rng" { seed = seed }
 
   # -- GPIO, serial, SPI, I2C, PWM -------------------------------------------
   object gpio "bcm2835.gpio" { }
