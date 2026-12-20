@@ -3,8 +3,8 @@
 # as in seedsigner.machine. GPIO27 (reset) and GPIO24 (backlight) remain
 # disconnected on both models. See docs/platforms/raspi02w.md.
 #
-#   rsemu run seedsigner-pi02w --media kernel=kernel7.img --window
-#   rsemu run seedsigner-pi02w --drive sd=card.img --window
+#   rsemu run seedsigner-pi02w --console console --media kernel=kernel7.img --window
+#   rsemu run seedsigner-pi02w --console console --drive sd=card.img --window
 
 include "raspi02w-arm32.machine"
 

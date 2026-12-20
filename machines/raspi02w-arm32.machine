@@ -2,8 +2,8 @@
 # different CPU execution state and boot protocol. The secondary cores
 # sleep in WFE until sent an entry address via local mailbox 3 and SEV.
 #
-#   rsemu run raspi02w-arm32 --media kernel=kernel7.img
-#   rsemu run raspi02w-arm32 --drive sd=card.img
+#   rsemu run raspi02w-arm32 --console console --media kernel=kernel7.img
+#   rsemu run raspi02w-arm32 --console console --drive sd=card.img
 
 include "raspi02w.machine"
 

@@ -47,8 +47,8 @@ the Waveshare 1.3″ LCD HAT. Supply a 32-bit kernel through the media
 slot or a FAT boot partition on the SD drive.
 
 ```sh
-rsemu run seedsigner-pi02w --media kernel=kernel7.img --window
-rsemu run seedsigner-pi02w --drive sd=card.img --window
+rsemu run seedsigner-pi02w --console console --media kernel=kernel7.img --window
+rsemu run seedsigner-pi02w --console console --drive sd=card.img --window
 ```
 
 On the SeedSigner OS 0.8.8 `pi02w` image, Linux starts all four cores

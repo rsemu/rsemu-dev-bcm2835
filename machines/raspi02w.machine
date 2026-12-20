@@ -1,7 +1,7 @@
 # Raspberry Pi Zero 2 W (RP3A0, BCM2710A1), AArch64 hand-off.
 #
-#   rsemu run raspi02w --media kernel=kernel8.img
-#   rsemu run raspi02w --drive sd=card.img
+#   rsemu run raspi02w --console console --media kernel=kernel8.img
+#   rsemu run raspi02w --console console --drive sd=card.img
 #
 # The boot device loads an uncompressed 64-bit image into SDRAM. All cores
 # enter the stub at EL1. Core 0 receives the DTB in x0. Cores 1..3 poll their

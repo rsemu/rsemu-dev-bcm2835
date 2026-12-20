@@ -10,10 +10,13 @@ Enable the matching feature in this crate and call
 | [`raspi02w-arm32`](../../machines/raspi02w-arm32.machine) | `machine-raspi02w-arm32` | AArch32 SVC | `kernel7.img` | `0x8000` |
 
 ```sh
-rsemu run raspi02w --media kernel=kernel8.img
-rsemu run raspi02w-arm32 --media kernel=kernel7.img
-rsemu run raspi02w-arm32 --drive sd=card.img
+rsemu run raspi02w --console console --media kernel=kernel8.img
+rsemu run raspi02w-arm32 --console console --media kernel=kernel7.img
+rsemu run raspi02w-arm32 --console console --drive sd=card.img
 ```
+
+These boards expose `console` and `serial1`. Use `--headless` in place
+of `--console console` when neither serial port needs a terminal.
 
 The [AArch64 core](https://github.com/rsemu/rsemu-cpu-arm/tree/master/src/a64)
 supports EL1 and EL0. The [AArch32 core](https://github.com/rsemu/rsemu-cpu-arm/tree/master/src/aprofile)
@@ -21,6 +24,13 @@ implements A32 and T32 through ARMv7-A with hardware divide, VFPv3-D32,
 short-descriptor translation and the Generic Timer. AArch32 guests
 requiring LPAE or Advanced SIMD are outside this subset. The machines
 remain in their initial execution state. Neither supports EL2 or EL3.
+
+To build the CLI with the integer SIMD subset, run the following in
+the `rsemu` frontend checkout.
+
+```sh
+cargo build --release --no-default-features --features cli,machine-raspi02w,rsemu-dev-bcm2835/cpu-arm-aprofile-neon
+```
 
 With the optional `cpu-arm-aprofile-neon` feature enabled, set
 `cpu-model=cortex-a53-a32-simd` on `raspi02w-arm32` or
@@ -33,7 +43,7 @@ vector extraction and contiguous VLD1/VST1 transfers. Unsupported SIMD instructi
 still trap. A guest requiring full NEON support may fail.
 
 ```sh
-rsemu run raspi02w-arm32 -p cpu-model=cortex-a53-a32-simd --media kernel=kernel7.img
+rsemu run raspi02w-arm32 --console console -p cpu-model=cortex-a53-a32-simd --media kernel=kernel7.img
 ```
 
 The SeedSigner OS `pi02w` [boot configuration](https://github.com/SeedSigner/seedsigner-os/blob/e53b517639d04141d18745c8b537d79ea33cb2d1/opt/pi02w/board/boot_config.txt)
@@ -50,8 +60,8 @@ Enable `machine-seedsigner-pi02w` for
 `cmdline` media slots and `sd` drive.
 
 ```sh
-rsemu run seedsigner-pi02w --media kernel=kernel7.img --window
-rsemu run seedsigner-pi02w --drive sd=card.img --window
+rsemu run seedsigner-pi02w --console console --media kernel=kernel7.img --window
+rsemu run seedsigner-pi02w --console console --drive sd=card.img --window
 ```
 
 The 240 × 240 ST7789 display uses SPI0 chip select 0 and GPIO25 for
