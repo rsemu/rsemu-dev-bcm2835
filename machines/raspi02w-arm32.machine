@@ -1,0 +1,62 @@
+# Raspberry Pi Zero 2 W in AArch32. Same RP3A0 peripherals and wires,
+# different CPU execution state and boot protocol. The secondary cores
+# sleep in WFE until sent an entry address via local mailbox 3 and SEV.
+#
+#   rsemu run raspi02w-arm32 --media kernel=kernel7.img
+#   rsemu run raspi02w-arm32 --drive sd=card.img
+
+include "raspi02w.machine"
+
+machine "raspi02w-arm32" extends "raspi02w" {
+  replace object cpu0 "cpu.arm" {
+    clock  = cpuclk
+    space  = mem
+    cpu    = "cortex-a53-a32"
+    engine = engine
+    cpu-id = 0
+    cntfrq = 19200000
+    cntdiv = 52
+  }
+  replace object cpu1 "cpu.arm" {
+    clock  = cpuclk
+    space  = mem
+    cpu    = "cortex-a53-a32"
+    engine = engine
+    cpu-id = 1
+    cntfrq = 19200000
+    cntdiv = 52
+  }
+  replace object cpu2 "cpu.arm" {
+    clock  = cpuclk
+    space  = mem
+    cpu    = "cortex-a53-a32"
+    engine = engine
+    cpu-id = 2
+    cntfrq = 19200000
+    cntdiv = 52
+  }
+  replace object cpu3 "cpu.arm" {
+    clock  = cpuclk
+    space  = mem
+    cpu    = "cortex-a53-a32"
+    engine = engine
+    cpu-id = 3
+    cntfrq = 19200000
+    cntdiv = 52
+  }
+
+  replace object boot "bcm2835.boot" {
+    space          = mem
+    slot           = sd-slot
+    zero2          = true
+    kernel         = "kernel?"
+    dtb            = "dtb?"
+    config         = "config?"
+    cmdline        = "cmdline?"
+    ram-size       = 512M
+    gpu-mem        = gpu-mem
+    board-revision = board-revision
+    serial         = serial
+    cmdline-extra  = cmdline-extra
+  }
+}

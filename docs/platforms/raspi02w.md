@@ -1,22 +1,32 @@
 # Raspberry Pi Zero 2 W
 
-[`raspi02w`](../../machines/raspi02w.machine) models the RP3A0's four Cortex-A53
-cores and 512 MiB SDRAM. Enable `machine-raspi02w` in this crate and call
-`rsemu_dev_bcm2835::register` on the catalog. The board accepts an
-**uncompressed AArch64 image entered at EL1**.
+Both machines model the RP3A0's four Cortex-A53 cores and 512 MiB SDRAM.
+Enable the matching feature in this crate and call
+`rsemu_dev_bcm2835::register` on the catalog.
+
+| Machine | Cargo feature | Boot state | Default file | Load address |
+| --- | --- | --- | --- | --- |
+| [`raspi02w`](../../machines/raspi02w.machine) | `machine-raspi02w` | AArch64 EL1 | `kernel8.img` | `0x80000` |
+| [`raspi02w-arm32`](../../machines/raspi02w-arm32.machine) | `machine-raspi02w-arm32` | AArch32 SVC | `kernel7.img` | `0x8000` |
 
 ```sh
 rsemu run raspi02w --media kernel=kernel8.img
-rsemu run raspi02w --drive sd=card.img
+rsemu run raspi02w-arm32 --media kernel=kernel7.img
+rsemu run raspi02w-arm32 --drive sd=card.img
 ```
 
-The current [Cortex-A53 core](https://github.com/rsemu/rsemu-cpu-arm/tree/master/src/a64)
-implements AArch64 at EL1 and EL0. AArch32, EL2 and EL3 remain unsupported.
-In particular, the SeedSigner OS `pi02w` [boot configuration](https://github.com/SeedSigner/seedsigner-os/blob/e53b517639d04141d18745c8b537d79ea33cb2d1/opt/pi02w/board/boot_config.txt)
+The [AArch64 core](https://github.com/rsemu/rsemu-cpu-arm/tree/master/src/a64)
+supports EL1 and EL0. The [AArch32 core](https://github.com/rsemu/rsemu-cpu-arm/tree/master/src/aprofile)
+implements A32 and T32 through ARMv7-A with hardware divide, VFPv3-D32,
+short-descriptor translation and the Generic Timer. AArch32 guests
+requiring LPAE or Advanced SIMD are outside this subset. The machines
+remain in their initial execution state. Neither supports EL2 or EL3.
+
+The SeedSigner OS `pi02w` [boot configuration](https://github.com/SeedSigner/seedsigner-os/blob/e53b517639d04141d18745c8b537d79ea33cb2d1/opt/pi02w/board/boot_config.txt)
 requests `zImage` and its [build configuration](https://github.com/SeedSigner/seedsigner-os/blob/e53b517639d04141d18745c8b537d79ea33cb2d1/configs/pi02w_defconfig)
-targets 32-bit ARM. **That image cannot run on this model.** The existing
-`seedsigner` board still uses the original Zero. This machine has no HAT,
-Wi-Fi or Bluetooth model.
+targets 32-bit ARM. Booting the full image is unverified. The existing
+`seedsigner` board uses the original Zero. These two bare boards have
+no HAT, Wi-Fi or Bluetooth model.
 
 ## Firmware hand-off
 
@@ -26,19 +36,38 @@ performs the ARM hand-off without running VideoCore firmware. The
 corresponding file. The default board revision is `0x902120`, following
 [Raspberry Pi's revision codes](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#raspberry-pi-revision-codes).
 
-* This machine assumes 64-bit boot. Real Zero 2 W firmware defaults to
-  32-bit boot. See Raspberry Pi's [kernel settings and conditional filters](https://www.raspberrypi.com/documentation/computers/config_txt.html).
-  The emulated board reads `[pi0]`, `[pi0w]` and `[pi02]` sections.
-* The default kernel is `kernel8.img` at `0x80000`. Use `kernel=` and
-  `kernel_address=` to override these. A 32-bit request or a recognized
+Real Zero 2 W firmware defaults to 32-bit boot. Both emulated boards
+read `[pi0]`, `[pi0w]` and `[pi02]` sections. Use `kernel=` and
+`kernel_address=` to override the filename and load address. See
+Raspberry Pi's [kernel settings and conditional filters](https://www.raspberrypi.com/documentation/computers/config_txt.html).
+The default device tree is `bcm2710-rpi-zero-2.dtb` with
+`bcm2710-rpi-zero-2-w.dtb` as a fallback. The boot device patches memory
+size, command line, optional initramfs and board identity, and reserves
+the low 256 bytes for the reset stub. Decompress gzip files before loading.
+
+### AArch32
+
+* Core 0 enters the image in ARM state with IRQ and FIQ masked, the MMU
+  off, r0 zero, r1 set to the machine type (`0xc42`) and r2 pointing to
+  the supplied DTB or a generated ATAG list at `0x100`. Supply a tree
+  with the 32-bit platform CPU enable method. The boot device preserves it.
+  A card can select a self-decompressing ARM kernel with `kernel=zImage`.
+  A 64-bit request or recognized AArch64 Image produces a diagnostic.
+* To start a secondary core, write its entry address to local
+  [mailbox 3](https://forums.raspberrypi.com/viewtopic.php?t=188643)
+  at `0x4000009c`, `0x400000ac` or `0x400000bc` for cores 1, 2 and 3
+  respectively. Complete the store and issue
+  [`SEV`](https://forums.raspberrypi.com/viewtopic.php?t=209190).
+  Each secondary checks its mailbox before `WFE`, clears the entry
+  when it wakes, and branches to it with r0 zero.
+
+### AArch64
+
+* Supply an uncompressed image. A 32-bit request or a recognized
   [ARM zImage header](https://github.com/file/file/blob/master/magic/Magdir/linux)
-  produces a diagnostic. Gzip input must be decompressed before loading.
-* The default tree is `bcm2710-rpi-zero-2.dtb` with
-  `bcm2710-rpi-zero-2-w.dtb` as a fallback. The boot device patches
-  memory size, command line, optional initramfs and board identity. It
-  reserves the low 256 bytes and sets spin-table release addresses in
-  the secondary CPU nodes. Core 0 enters with the DTB address in x0 and
-  x1–x3 zero. Without a tree, x0 is zero and no ATAGs are written.
+  produces a diagnostic. The boot device sets spin-table release addresses
+  in the secondary CPU nodes. Core 0 enters with the DTB address in x0
+  and x1–x3 zero. Without a tree, x0 is zero and no ATAGs are written.
 * Cores 1, 2 and 3 wait in the reset stub for a 64-bit entry address in
   `0xe0`, `0xe8` and `0xf0`, respectively. This follows the
   [firmware stub author's description](https://forums.raspberrypi.com/viewtopic.php?start=75&t=137963).
@@ -71,6 +100,10 @@ their fixed rate. Writing the local counter does not change the CPUs'
 architectural counters. PMU, AXI, secure and hypervisor sources are unwired.
 
 ## Verification
+
+`cargo test --all-features --test raspi02w_arm32` checks masked SVC entry,
+all four MPIDRs, mailbox 3 and SEV, physical and virtual timer routing,
+an unmasked IRQ and the return from its handler.
 
 `cargo test --all-features --test raspi02w_board` runs synthetic EL1 programs
 that check all four cores, timer and mailbox delivery, actual IRQ and FIQ

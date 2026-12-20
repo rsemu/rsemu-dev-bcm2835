@@ -52,6 +52,10 @@
 //!
 //! # Zero 2 W hand-off
 //!
+//! With `zero2`, default to kernel7.img and keep cores 1–3 waiting on
+//! their local mailbox 3 in AArch32. The boot tree supplies the platform
+//! CPU enable method for 32-bit guests.
+//!
 //! The optional `aarch64` mode assumes a 64-bit boot, defaulting to an
 //! uncompressed `kernel8.img` at `0x80000`. The primary enters at EL1 with
 //! the DTB address in x0 (zero if absent) and x1–x3 zero. Each secondary
@@ -131,6 +135,36 @@ const STUB: [u32; 12] = [
 const ZERO2_DTB: &str = "bcm2710-rpi-zero-2.dtb";
 const SPIN_TABLE: u32 = 0xd8;
 
+// Own A32 SVC sequence (llvm-mc -triple=armv8a-none-eabi). Raspberry
+// Pi's local mailbox 3 / SEV convention is documented by a Pi engineer
+// at forums.raspberrypi.com/viewtopic.php?t=188643 and ?t=209190.
+// The read/clear bank is at 0x400000c0 (Quad-A7 Control rev 3.4 §4).
+fn zero2_arm32_stub(machine: u32, argument: u32, kernel: u32) -> Vec<u8> {
+    STUB[..8]
+        .iter()
+        .copied()
+        .chain([
+            0xee10_3fb0, // mrc p15,0,r3,c0,c0,5     MPIDR
+            0xe213_3003, // ands r3,r3,#3
+            0x1a00_0006, // bne secondary
+        ])
+        .chain(STUB[8..].iter().copied())
+        .chain([machine, argument, kernel])
+        .chain([
+            0xe3a0_4101, // secondary: mov r4,#0x40000000
+            0xe084_4203, // add r4,r4,r3,lsl #4
+            0xe594_50cc, // poll: ldr r5,[r4,#0xcc]
+            0xe355_0000, // cmp r5,#0
+            0x0320_f002, // wfeeq
+            0x0aff_fffb, // beq poll
+            0xe584_50cc, // str r5,[r4,#0xcc]       acknowledge
+            0xe3a0_0000, // mov r0,#0
+            0xe12f_ff15, // bx r5
+        ])
+        .flat_map(u32::to_le_bytes)
+        .collect()
+}
+
 // Own EL1 entry sequence. The table layout follows the Raspberry Pi
 // firmware author's description in forums.raspberrypi.com/viewtopic.php?start=75&t=137963.
 // Check the slot before WFE so an early release is never missed.
@@ -164,13 +198,16 @@ fn aarch64_stub(dtb: u32, kernel: u64) -> Vec<u8> {
     stub
 }
 
-fn prepare_spin_table(tree: &mut FdtTree) {
+fn prepare_zero2_tree(tree: &mut FdtTree, aarch64: bool) {
     if !tree
         .reservations
         .iter()
         .any(|&(at, size)| at == 0 && size >= 0x100)
     {
         tree.reservations.push((0, 0x100));
+    }
+    if !aarch64 {
+        return;
     }
     for core in 1..4 {
         if let Some(cpu) = tree.node_mut(&format!("/cpus/cpu@{core}")) {
@@ -541,6 +578,7 @@ fn apply_overlay(tree: &mut FdtTree, overlay: &Overlay, blob: Option<&[u8]>) -> 
 #[derive(Debug, Clone)]
 struct Settings {
     aarch64: bool,
+    zero2: bool,
     ram_size: u64,
     gpu_mem: u64,
     revision: u32,
@@ -621,7 +659,13 @@ impl Boot {
             r.or_range("board-revision", 0x0090_0093u64, 0..=u64::from(u32::MAX))? as u32;
         let serial = r.or("serial", 0u64)?;
         let aarch64 = r.or("aarch64", false)?;
-        let default_dtb = if aarch64 {
+        let zero2 = r.or("zero2", aarch64)?;
+        if aarch64 && !zero2 {
+            return Err(Error::Property(
+                "aarch64 requires the Zero 2 W hand-off".into(),
+            ));
+        }
+        let default_dtb = if zero2 {
             ZERO2_DTB
         } else {
             "bcm2708-rpi-zero.dtb"
@@ -650,6 +694,7 @@ impl Boot {
         Ok(Boot {
             settings: Settings {
                 aarch64,
+                zero2,
                 ram_size,
                 gpu_mem,
                 revision,
@@ -719,6 +764,8 @@ impl Boot {
         );
         let default_kernel = if self.settings.aarch64 {
             "kernel8.img"
+        } else if self.settings.zero2 {
+            "kernel7.img"
         } else {
             "kernel.img"
         };
@@ -729,7 +776,7 @@ impl Boot {
         let dtb = match config.device_tree.as_deref() {
             Some("") if self.dtb.is_none() => None,
             Some(name) => pick(&self.dtb, name),
-            None if self.settings.aarch64 && self.settings.dtb_name == ZERO2_DTB => {
+            None if self.settings.zero2 && self.settings.dtb_name == ZERO2_DTB => {
                 pick(&self.dtb, ZERO2_DTB).or_else(|| pick(&self.dtb, "bcm2710-rpi-zero-2-w.dtb"))
             }
             None => pick(&self.dtb, &self.settings.dtb_name),
@@ -795,9 +842,24 @@ impl Boot {
                 )));
             }
         }
+        let zero2_arm32 = self.settings.zero2 && !self.settings.aarch64;
+        if zero2_arm32 && self.kernel.is_none() {
+            let named_64bit = cfg
+                .kernel
+                .as_deref()
+                .and_then(|name| name.rsplit('/').next())
+                .is_some_and(|name| name.eq_ignore_ascii_case("kernel8.img"));
+            if cfg.arm_64bit == Some(true) || (named_64bit && cfg.arm_64bit.is_none()) {
+                return Err(bad(String::from(
+                    "64-bit boot requested on the AArch32 board. Use raspi02w or supply a 32-bit kernel7.img",
+                )));
+            }
+        }
         let Some(kernel) = inputs.kernel else {
             return Err(bad(String::from(if self.settings.aarch64 {
                 "no AArch64 kernel. Supply an uncompressed kernel8.img on the card or use the kernel media slot"
+            } else if zero2_arm32 {
+                "no AArch32 kernel. Supply kernel7.img on the card or use the kernel media slot"
             } else {
                 "no kernel: neither the `kernel` media slot nor the SD card's boot partition has one"
             })));
@@ -818,6 +880,19 @@ impl Boot {
                 return Err(bad(String::from(
                     "gzip kernel detected. Supply an uncompressed 64-bit kernel8.img",
                 )));
+            }
+        }
+        if zero2_arm32 {
+            // AArch64 Image header magic, little endian, at offset 0x38.
+            if kernel.get(0x38..0x3c) == Some(b"ARM\x64") {
+                return Err(bad(
+                    "AArch64 Image on the AArch32 board. Use raspi02w".into()
+                ));
+            }
+            if kernel.starts_with(&[0x1f, 0x8b, 0x08]) {
+                return Err(bad(
+                    "gzip kernel detected. Supply a 32-bit kernel7.img or zImage".into(),
+                ));
             }
         }
         let arm = self.arm_memory();
@@ -842,7 +917,7 @@ impl Boot {
             .with_requester(requester)
             .with_privileged(true);
         let write = |at: u64, bytes: &[u8]| -> Result<()> {
-            if self.settings.aarch64 && (at > arm || bytes.len() as u64 > arm - at) {
+            if self.settings.zero2 && (at > arm || bytes.len() as u64 > arm - at) {
                 return Err(bad(format!("boot data at {at:#x} exceeds ARM memory")));
             }
             for (i, piece) in bytes.chunks(4096).enumerate() {
@@ -857,10 +932,13 @@ impl Boot {
             }
             Ok(())
         };
-        if self.settings.aarch64 && (kernel_at < 0x100 || !kernel_at.is_multiple_of(4)) {
-            return Err(bad(format!(
-                "invalid AArch64 kernel address {kernel_at:#x}"
-            )));
+        let arch = if self.settings.aarch64 {
+            "AArch64"
+        } else {
+            "AArch32"
+        };
+        if self.settings.zero2 && (kernel_at < 0x100 || !kernel_at.is_multiple_of(4)) {
+            return Err(bad(format!("invalid {arch} kernel address {kernel_at:#x}")));
         }
         write(kernel_at, &kernel)?;
 
@@ -872,7 +950,7 @@ impl Boot {
         };
         if let (Some(bytes), Some((_, at))) = (&inputs.initramfs, &cfg.initramfs) {
             let at = at.unwrap_or_else(|| kernel_end.next_multiple_of(4096));
-            if self.settings.aarch64 && overlaps_kernel(at, bytes.len() as u64) {
+            if self.settings.zero2 && overlaps_kernel(at, bytes.len() as u64) {
                 return Err(bad(String::from(
                     "initramfs overlaps the boot stub or kernel",
                 )));
@@ -904,8 +982,8 @@ impl Boot {
                         None => report.overlays.push(overlay.name.clone()),
                     }
                 }
-                if self.settings.aarch64 {
-                    prepare_spin_table(&mut tree);
+                if self.settings.zero2 {
+                    prepare_zero2_tree(&mut tree, self.settings.aarch64);
                 }
                 let wide_address = tree.root.prop_u32("#address-cells") == Some(2);
                 let wide_size = tree.root.prop_u32("#size-cells") == Some(2);
@@ -945,7 +1023,7 @@ impl Boot {
                 let at = cfg
                     .device_tree_address
                     .unwrap_or(arm.saturating_sub(0x10_0000) & !0xfff);
-                if self.settings.aarch64 {
+                if self.settings.zero2 {
                     let len = blob.len() as u64;
                     if !at.is_multiple_of(8)
                         || overlaps_kernel(at, len)
@@ -954,7 +1032,7 @@ impl Boot {
                         })
                     {
                         return Err(bad(format!(
-                            "unaligned or overlapping AArch64 device tree at {at:#x}"
+                            "unaligned or overlapping {arch} device tree at {at:#x}"
                         )));
                     }
                 }
@@ -965,6 +1043,12 @@ impl Boot {
             None if self.settings.aarch64 => 0,
             None => {
                 let tags = atags(arm, &cmdline, report.initramfs);
+                let end = ATAG_ADDRESS + tags.len() as u64;
+                if zero2_arm32
+                    && (end > kernel_at || report.initramfs.is_some_and(|(start, _)| start < end))
+                {
+                    return Err(bad("ATAGs overlap the kernel or initramfs".into()));
+                }
                 write(ATAG_ADDRESS, &tags)?;
                 report.atags = true;
                 report.cmdline = cmdline;
@@ -974,6 +1058,8 @@ impl Boot {
 
         let stub = if self.settings.aarch64 {
             aarch64_stub(argument, kernel_at)
+        } else if zero2_arm32 {
+            zero2_arm32_stub(self.settings.machine_type, argument, kernel_at as u32)
         } else {
             let mut stub: Vec<u8> = STUB.iter().flat_map(|w| w.to_le_bytes()).collect();
             for word in [self.settings.machine_type, argument, kernel_at as u32] {
@@ -1128,6 +1214,12 @@ pub static CLASS: DeviceClass = DeviceClass {
             summary: "the machine type passed in r1 (default 0xc42, BCM2708)",
         },
         PropertySpec {
+            name: "zero2",
+            kind: ValueKind::Bool,
+            required: false,
+            summary: "Zero 2 W boot filenames and multicore start (AArch32 uses local mailbox 3)",
+        },
+        PropertySpec {
             name: "aarch64",
             kind: ValueKind::Bool,
             required: false,
@@ -1183,7 +1275,7 @@ impl Instance for Boot {
         // Surface an incompatible image to the caller before an A53 can
         // execute it. Empty sockets and the original Zero retain the
         // device's diagnostic-only behavior for boot errors.
-        if self.settings.aarch64 && (self.kernel.is_some() || self.slot.is_occupied()) {
+        if self.settings.zero2 && (self.kernel.is_some() || self.slot.is_occupied()) {
             result
         } else {
             Ok(())
@@ -1227,6 +1319,7 @@ pub fn schema() -> rsemu_core::machine::validate::ClassSchema {
         .prop(PropSchema::new("dtb-name", ValueKind::Str))
         .prop(PropSchema::new("cmdline-extra", ValueKind::Str))
         .prop(PropSchema::new("machine-type", ValueKind::Uint).range(0, u64::from(u32::MAX)))
+        .prop(PropSchema::new("zero2", ValueKind::Bool))
         .prop(PropSchema::new("aarch64", ValueKind::Bool))
         .prop(PropSchema::new("kernel-address", ValueKind::Addr))
 }

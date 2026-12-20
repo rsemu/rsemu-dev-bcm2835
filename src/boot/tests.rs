@@ -433,3 +433,105 @@ fn aarch64_load_addresses_protect_the_spin_table_and_kernel() {
         );
     }
 }
+
+#[test]
+fn zero_two_arm32_card_selects_kernel7_and_an_explicit_zimage() {
+    let mut tree = FdtTree::parse(&pi_tree()).unwrap();
+    tree.node_or_insert("/cpus")
+        .set_str("enable-method", "brcm,bcm2836-smp");
+    tree.node_or_insert("/cpus/cpu@1");
+    let dtb = tree.to_dtb().unwrap();
+    let card = card_with(&[
+        (
+            "config.txt",
+            b"[pi02]\narm_64bit=0\ninitramfs initrd followkernel\n",
+        ),
+        ("kernel.img", b"wrong"),
+        ("kernel8.img", b"wrong"),
+        ("kernel7.img", b"good"),
+        ("zImage", b"override"),
+        ("initrd", b"ram"),
+        ("bcm2710-rpi-zero-2-w.dtb", &dtb),
+    ]);
+    let boot = device(
+        Props::new()
+            .with("slot", "zero-two-arm32-card")
+            .with("board-revision", 0x902120u64)
+            .with("zero2", true)
+            .with("ram-size", 128u64 << 20)
+            .with("gpu-mem", 16u64 << 20),
+    );
+    boot.slot.insert(card).unwrap();
+    let mem = space();
+    let report = boot.boot_into(&mem, RequesterId::ANONYMOUS).unwrap();
+    assert!(report.from_card);
+    assert_eq!(report.kernel, (0x8000, 4));
+    assert_eq!(bytes(&mem, 0x8000, 4), b"good");
+    assert_eq!(report.initramfs, Some((0x9000, 3)));
+    let (at, len) = report.dtb.unwrap();
+    let tree = FdtTree::parse(&bytes(&mem, at, len as usize)).unwrap();
+    assert!(tree.reservations.contains(&(0, 0x100)));
+    assert_eq!(
+        tree.node("/cpus").unwrap().prop_str("enable-method"),
+        Some("brcm,bcm2836-smp")
+    );
+    assert!(
+        tree.node("/cpus/cpu@1")
+            .unwrap()
+            .prop("cpu-release-addr")
+            .is_none()
+    );
+    let boot = Boot {
+        config: Some(Arc::from(&b"[pi02]\nkernel=zImage\ndevice_tree=\n"[..])),
+        ..boot
+    };
+    let report = boot.boot_into(&mem, RequesterId::ANONYMOUS).unwrap();
+    assert!(report.atags);
+    assert_eq!(bytes(&mem, 0x8000, 8), b"override");
+    assert_eq!(word(&mem, 0x104), 0x5441_0001);
+}
+
+#[test]
+fn zero_two_arm32_rejects_wrong_formats_and_conflicting_load_addresses() {
+    let mem = AddressSpace::new("mem", 32);
+    mem.topology()
+        .map(Region::ram("small", Arc::new(RamStore::new(0x1_0000))), 0)
+        .unwrap();
+    let make = || device(Props::new().with("zero2", true));
+    for config in ["arm_64bit=1", "kernel=kernel8.img"] {
+        let boot = Boot {
+            config: Some(Arc::from(config.as_bytes())),
+            ..make()
+        };
+        let error = boot.boot_into(&mem, RequesterId::ANONYMOUS).unwrap_err();
+        assert!(
+            error.to_string().contains("64-bit boot requested"),
+            "{error}"
+        );
+    }
+    let mut image = [0; 64];
+    image[0x38..0x3c].copy_from_slice(b"ARM\x64");
+    for (bytes, reason) in [(&image[..], "AArch64"), (&[0x1f, 0x8b, 0x08][..], "gzip")] {
+        let boot = Boot {
+            kernel: Some(Arc::from(bytes)),
+            ..make()
+        };
+        let error = boot.boot_into(&mem, RequesterId::ANONYMOUS).unwrap_err();
+        assert!(error.to_string().contains(reason), "{error}");
+    }
+    for config in [
+        "kernel_address=0x20",
+        "kernel_address=0x100",
+        "kernel_address=0x8001",
+    ] {
+        let boot = Boot {
+            kernel: Some(Arc::from([0; 4])),
+            config: Some(Arc::from(config.as_bytes())),
+            ..make()
+        };
+        assert!(
+            boot.boot_into(&mem, RequesterId::ANONYMOUS).is_err(),
+            "{config}"
+        );
+    }
+}
