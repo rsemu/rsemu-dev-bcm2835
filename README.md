@@ -51,8 +51,9 @@ rsemu run seedsigner-pi02w --media kernel=kernel7.img --window
 rsemu run seedsigner-pi02w --drive sd=card.img --window
 ```
 
-The HAT and boot hand-off have synthetic tests. A full OS boot remains
-unverified.
+On the SeedSigner OS 0.8.8 `pi02w` image, Linux starts all four cores
+and selects `/init`. Userspace needs AArch32 Advanced SIMD and stops before
+drawing on the HAT. See the [boot test and limitations](docs/platforms/raspi02w.md#verification).
 
 The default features are `std` and `dev-bcm2835`. See [Cargo.toml](Cargo.toml)
 for the full feature list. For a `no_std` build with `alloc`, set

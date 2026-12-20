@@ -1,4 +1,5 @@
 //! An A32 guest draws a pixel on the Waveshare HAT and polls its switches.
+//! A separate opt-in test checks Linux SMP startup on a public SD image.
 //! Addresses are the BCM2837 equivalents of tests/seedsigner_board.rs,
 //! commands from Sitronix's ST7789VW datasheet §9.
 #![cfg(all(feature = "machine-seedsigner-pi02w", feature = "std"))]
@@ -95,5 +96,56 @@ fn arm32_guest_drives_spi0_and_reads_all_eight_active_low_switches() {
         assert_eq!(poll(&mut machine) & mask, mask & !(1u64 << pin), "{name}");
         assert!(keys.press(name, false));
         assert_eq!(poll(&mut machine) & mask, mask, "{name}");
+    }
+}
+
+/// Boot the card's own kernel, DTB and command line on the default CPU.
+/// This checks Linux SMP bring-up only. See docs/platforms/raspi02w.md
+/// for the separate userspace requirements of the pi02w image.
+#[test]
+#[ignore = "requires RSEMU_RASPI02W_IMAGE pointing to SeedSigner OS 0.8.8 pi02w"]
+fn linux_brings_up_all_four_cores() {
+    use rsemu_core::dev::medium;
+
+    let path = std::env::var_os("RSEMU_RASPI02W_IMAGE")
+        .expect("set RSEMU_RASPI02W_IMAGE to the uncompressed pi02w SD image");
+    let image = std::fs::read(path).expect("read the SD image");
+    let mut catalog = Catalog::new();
+    rsemu_dev_bcm2835::register(&mut catalog).unwrap();
+    let entry = catalog.machine("seedsigner-pi02w").unwrap();
+    let options = catalog.build_options();
+    medium::install(&options.realize.hosts, "sd", medium::from_bytes(&image)).unwrap();
+    drop(image);
+    let mut machine =
+        rsemu_core::machine::build(entry.name, entry.source, catalog.registry(), &options).unwrap();
+    machine
+        .run_until(GlobalTime::from_nanos(1_000_000_000))
+        .unwrap();
+    assert_eq!(machine.requested_resets(), 0);
+
+    // As on the original Pi Zero, this image gives no UART output by
+    // default. Find the first formatted printk record in low SDRAM and
+    // check only known startup messages in its text buffer.
+    let mut low = vec![0; 128 << 20];
+    machine
+        .space("mem")
+        .unwrap()
+        .read_bytes(0, &mut low, MemAttrs::DEBUG)
+        .unwrap();
+    let first = b"Booting Linux on physical CPU 0x0";
+    let start = low
+        .windows(first.len())
+        .position(|s| s == first)
+        .expect("Linux boot message");
+    let log = &low[start..low.len().min(start + (1 << 18))];
+    let seen = |marker: &str| log.windows(marker.len()).any(|s| s == marker.as_bytes());
+    assert!(!seen("Kernel panic"), "early kernel panic");
+    for marker in [
+        "Machine model: Raspberry Pi Zero 2 W",
+        "arch_timer: cp15 timer(s) running at 19.20MHz (virt)",
+        "smp: Brought up 1 node, 4 CPUs",
+        "VFP support",
+    ] {
+        assert!(seen(marker), "missing Linux boot message {marker:?}");
     }
 }

@@ -24,9 +24,9 @@ remain in their initial execution state. Neither supports EL2 or EL3.
 
 The SeedSigner OS `pi02w` [boot configuration](https://github.com/SeedSigner/seedsigner-os/blob/e53b517639d04141d18745c8b537d79ea33cb2d1/opt/pi02w/board/boot_config.txt)
 requests `zImage` and its [build configuration](https://github.com/SeedSigner/seedsigner-os/blob/e53b517639d04141d18745c8b537d79ea33cb2d1/configs/pi02w_defconfig)
-targets 32-bit ARM. Booting the full image is unverified. The existing
-`seedsigner` board uses the original Zero. These two bare boards have
-no HAT, Wi-Fi or Bluetooth model.
+targets 32-bit ARM. See [verification](#verification) for the guest's
+userspace requirements. The existing `seedsigner` board uses the original
+Zero. These two bare boards have no HAT, Wi-Fi or Bluetooth model.
 
 ## Waveshare HAT
 
@@ -132,5 +132,24 @@ an unmasked IRQ and the return from its handler.
 that check all four cores, timer and mailbox delivery, actual IRQ and FIQ
 exception returns, DMA to GPIO and the relocated peripheral addresses.
 `cargo test --all-features --lib` covers the synthetic FAT card, DTB edits,
-timer scheduling and controller snapshots. A full Linux boot remains
-unverified.
+timer scheduling and controller snapshots.
+
+### SeedSigner OS 0.8.8
+
+The opt-in test below boots a RAM-backed copy of the uncompressed
+`pi02w` SD image with the default interpreter and the card's kernel,
+device tree and command line. Neither UART produced output on this image.
+The test checks Linux startup messages in the kernel log after one guest
+second, including the 19.20 MHz virtual timer and all four CPUs online.
+
+```sh
+RSEMU_RASPI02W_IMAGE=/path/to/seedsigner_os.0.8.8.pi02w.img \
+  cargo test --release --no-default-features --features std,machine-seedsigner-pi02w \
+  --test seedsigner_pi02w linux_brings_up_all_four_cores -- --ignored --exact
+```
+
+Continuing past that checkpoint, Linux detects `mmcblk0: p1` and reports
+`Run /init as init process`. The first userspace process encounters an
+unsupported Advanced SIMD data processing instruction and dies with
+`SIGILL`. Linux then panics and the HAT display stays blank. The synthetic
+display test above exercises the panel independently.
