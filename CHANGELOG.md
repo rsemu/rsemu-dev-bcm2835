@@ -10,6 +10,18 @@ rsemu 0.0.29. For the history of this code before 0.1.0, see
 [rsemu's changelog](https://github.com/rsemu/rsemu/blob/master/CHANGELOG.md).
 
 ## [Unreleased]
+## [0.2.9](https://github.com/rsemu/rsemu-dev-bcm2835/compare/v0.2.8...v0.2.9) - 2026-12-20
+
+### Added
+
+- *(bcm2835)* add the Waveshare HAT to the AArch32 Zero 2 W
+- *(bcm2835)* boot the Pi Zero 2 W in AArch32 on four Cortex-A53 cores
+
+### Other
+
+- require the AArch32 timer and Cortex-A53 CPU release
+- *(bcm2835)* restore an asserted AArch32 timer before routing its IRQ
+- *(bcm2835)* track the cpu.arm v8 chunk header on the Pi Zero
 ## [0.2.8](https://github.com/rsemu/rsemu-dev-bcm2835/compare/v0.2.7...v0.2.8) - 2026-12-20
 
 ### Added
