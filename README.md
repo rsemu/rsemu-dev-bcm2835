@@ -71,3 +71,13 @@ for design rules, source provenance and commit conventions.
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## ARM1176 translation
+
+Enable `machine-raspi0,cpu-arm-aprofile-lift,jit-x86` on x86-64 or
+`machine-raspi0,cpu-arm-aprofile-lift,jit-arm64` on AArch64. Set the
+board parameter `engine` to `jit-host` for native execution or `jit`
+for the portable IR engine. The default is `interp`. The same parameter
+applies to `machine-seedsigner`. ARM and Thumb-1 arithmetic and ARMv6
+media operations can run as translated blocks. Other instructions fall
+back to the interpreter.
