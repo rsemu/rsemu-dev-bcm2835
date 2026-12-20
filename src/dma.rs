@@ -77,7 +77,8 @@
 //! `0x7effffff` are ARM physical `0x20000000` upwards, and SDRAM appears four
 //! times, at bus `0x00000000`, `0x40000000`, `0x80000000` and `0xc0000000`,
 //! the top two bits choosing how the access goes past the L2 cache (§1.2.3's
-//! footnote) — so they are dropped.
+//! footnote) — so they are dropped. The Zero 2 W sets `peripheral-base`
+//! to `0x3f000000`, keeping those same bus addresses and SDRAM aliases.
 //!
 //! # Pacing
 //!

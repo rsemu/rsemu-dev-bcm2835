@@ -294,3 +294,142 @@ fn nothing_to_boot_is_reported_not_fatal() {
     assert!(e.to_string().contains("no kernel"), "{e}");
     assert!(Boot::new(&Props::new().with("gpu-mem", 1u64 << 30)).is_err());
 }
+
+#[test]
+fn zero_two_card_boots_kernel8_with_64_bit_cells_and_per_core_release_addresses() {
+    let mut tree = FdtTree::parse(&pi_tree()).unwrap();
+    tree.root.set_cells("#address-cells", &[2]);
+    tree.root.set_cells("#size-cells", &[2]);
+    for core in 0..4 {
+        tree.node_or_insert(&format!("/cpus/cpu@{core}"));
+    }
+    let dtb = tree.to_dtb().unwrap();
+    let card = card_with(&[
+        (
+            "config.txt",
+            b"[pi0w]\narm_64bit=0\n[pi02]\narm_64bit=1\ninitramfs initrd followkernel\n",
+        ),
+        ("kernel8.img", b"test"),
+        ("kernel.img", b"wrong"),
+        ("initrd", b"data"),
+        ("bcm2710-rpi-zero-2-w.dtb", &dtb),
+    ]);
+    let boot = device(
+        Props::new()
+            .with("slot", "zero-two-test-card")
+            .with("board-revision", 0x902120u64)
+            .with("aarch64", true)
+            .with("ram-size", 128u64 << 20)
+            .with("gpu-mem", 16u64 << 20),
+    );
+    boot.slot.insert(card).unwrap();
+    let space = space();
+    let report = boot.boot_into(&space, RequesterId::ANONYMOUS).unwrap();
+    assert!(report.from_card);
+    assert!(!report.atags);
+    assert_eq!(report.kernel, (0x8_0000, 4));
+    assert_eq!(bytes(&space, 0x8_0000, 4), b"test");
+    assert_eq!(report.initramfs, Some((0x8_1000, 4)));
+    let (at, len) = report.dtb.unwrap();
+    assert_eq!(word(&space, 0x40), at as u32);
+    assert_eq!(word(&space, 0x48), 0x8_0000);
+    let patched = FdtTree::parse(&bytes(&space, at, len as usize)).unwrap();
+    let chosen = patched.node("/chosen").unwrap();
+    assert_eq!(
+        chosen.prop("linux,initrd-end").unwrap(),
+        0x8_1004u64.to_be_bytes()
+    );
+    assert_eq!(
+        patched.node("/memory@0").unwrap().prop("reg").unwrap(),
+        (112u128 << 20).to_be_bytes()
+    );
+    assert_eq!(
+        patched.node("/system").unwrap().prop_u32("linux,revision"),
+        Some(0x902120)
+    );
+    assert!(patched.reservations.contains(&(0, 0x100)));
+    for core in 1..4 {
+        let cpu = patched.node(&format!("/cpus/cpu@{core}")).unwrap();
+        assert_eq!(cpu.prop_str("enable-method"), Some("spin-table"));
+        assert_eq!(
+            cpu.prop("cpu-release-addr").unwrap(),
+            (0xd8u64 + core * 8).to_be_bytes()
+        );
+    }
+}
+
+#[test]
+fn zero_two_filters_and_aarch32_requests() {
+    let config = "[pi0w]\narm_64bit=0\n[pi02]\nkernel=kernel7.img\n";
+    let pi0w = BootConfig::parse(config, 0x9000c1);
+    assert_eq!(pi0w.arm_64bit, Some(false));
+    assert!(pi0w.kernel.is_none());
+    let zero2 = BootConfig::parse(config, 0x902120);
+    assert_eq!(zero2.arm_64bit, Some(false));
+    assert_eq!(zero2.kernel.as_deref(), Some("kernel7.img"));
+    let boot = Boot {
+        config: Some(Arc::from(config.as_bytes())),
+        ..device(
+            Props::new()
+                .with("slot", "zero-two-32bit")
+                .with("board-revision", 0x902120u64)
+                .with("aarch64", true),
+        )
+    };
+    let error = boot
+        .boot_into(&AddressSpace::new("mem", 32), RequesterId::ANONYMOUS)
+        .unwrap_err();
+    assert!(error.to_string().contains("AArch64-only"));
+}
+
+#[test]
+fn aarch64_rejects_a_32_bit_card_image_and_gzip_before_loading() {
+    let boot = device(
+        Props::new()
+            .with("slot", "wrong-arch")
+            .with("aarch64", true),
+    );
+    let card = card_with(&[("config.txt", b"kernel=zImage\n"), ("zImage", b"test")]);
+    boot.slot.insert(card).unwrap();
+    let empty = AddressSpace::new("mem", 32);
+    let err = boot
+        .boot_into(&empty, RequesterId::ANONYMOUS)
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("32-bit") && err.contains("zImage"), "{err}");
+    let boot = Boot {
+        kernel: Some(Arc::from([0x1f, 0x8b, 0x08])),
+        ..boot
+    };
+    let err = boot
+        .boot_into(&empty, RequesterId::ANONYMOUS)
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("gzip"), "{err}");
+}
+
+#[test]
+fn aarch64_load_addresses_protect_the_spin_table_and_kernel() {
+    let space = AddressSpace::new("mem", 32);
+    space
+        .topology()
+        .map(Region::ram("small", Arc::new(RamStore::new(0x1_0000))), 0)
+        .unwrap();
+    for config in [
+        "kernel_address=0xe0",
+        "kernel_address=0xfffffffffffffffc",
+        "kernel_address=0x8000\ndevice_tree_address=0xe8",
+        "kernel_address=0x8000\ndevice_tree_address=0x8000",
+    ] {
+        let boot = Boot {
+            kernel: Some(Arc::from([0u8; 4])),
+            dtb: Some(Arc::from(pi_tree())),
+            config: Some(Arc::from(config.as_bytes())),
+            ..device(Props::new().with("aarch64", true))
+        };
+        assert!(
+            boot.boot_into(&space, RequesterId::ANONYMOUS).is_err(),
+            "{config}"
+        );
+    }
+}

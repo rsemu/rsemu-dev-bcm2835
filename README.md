@@ -37,8 +37,10 @@ fn main() -> rsemu_core::Result<()> {
 }
 ```
 
-Component features include `dev-bcm2835`, `machine-raspi0`,
-`machine-seedsigner`.
+Component features include `dev-bcm2835`, `dev-bcm2836-local`, `machine-raspi0`,
+`machine-seedsigner` and `machine-raspi02w`. The [Zero 2 W](docs/platforms/raspi02w.md)
+boots an uncompressed AArch64 image at EL1. Its Cortex-A53 model currently
+lacks AArch32 support.
 The default features are `std` and `dev-bcm2835`. See [Cargo.toml](Cargo.toml)
 for the full feature list. For a `no_std` build with `alloc`, set
 `default-features = false` on both dependencies and keep the component features

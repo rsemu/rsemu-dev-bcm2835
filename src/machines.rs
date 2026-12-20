@@ -21,6 +21,17 @@ pub static RASPI0: CatalogEntry = CatalogEntry {
     source: include_str!("../machines/raspi0.machine"),
 };
 
+/// A Raspberry Pi Zero 2 W with four Cortex-A53s and 512 MiB. Boots an
+/// uncompressed AArch64 kernel at EL1 from the card or the `kernel` slot.
+#[cfg(feature = "machine-raspi02w")]
+#[cfg_attr(docsrs, doc(cfg(feature = "machine-raspi02w")))]
+pub static RASPI02W: CatalogEntry = CatalogEntry {
+    name: "raspi02w",
+    summary: "Raspberry Pi Zero 2 W, four Cortex-A53s, AArch64 kernel8.img on SD or in the kernel slot",
+    media: &["kernel", "dtb", "cmdline", "config"],
+    source: include_str!("../machines/raspi02w.machine"),
+};
+
 /// A SeedSigner: the [`RASPI0`] board with the Waveshare 1.3″ LCD HAT on its
 /// header — the ST7789 panel on SPI0 as the display, the joystick and three
 /// keys on GPIO. Its description `include`s raspi0's and `extends` it.
@@ -49,6 +60,15 @@ pub(crate) fn register(c: &mut Catalog) -> rsemu_core::Result<()> {
         rsemu_dev_storage::register(c)?;
         rsemu_dev_usb::register(c)?;
         c.add_machine(&RASPI0)?;
+    }
+    #[cfg(feature = "machine-raspi02w")]
+    {
+        rsemu_cpu_arm::register(c)?;
+        rsemu_dev_platform::register(c)?;
+        rsemu_dev_storage::register(c)?;
+        rsemu_dev_periph::register(c)?;
+        rsemu_dev_usb::register(c)?;
+        c.add_machine(&RASPI02W)?;
     }
     #[cfg(feature = "machine-seedsigner")]
     {

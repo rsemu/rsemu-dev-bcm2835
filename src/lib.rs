@@ -7,7 +7,9 @@
 //! upwards, and a DMA engine is programmed with bus addresses too. So each
 //! module here names its registers by their offset in the block, and the
 //! machine file (`machines/raspi0.machine`) places the block at the ARM
-//! physical address — bus address minus `0x5e000000`.
+//! physical address — bus address minus `0x5e000000`. The Zero 2 W places
+//! these peripherals at `0x3f000000` and adds a local interrupt controller
+//! at `0x40000000` for its four Cortex-A53s.
 //!
 //! | Module | Class | Covers |
 //! | --- | --- | --- |
