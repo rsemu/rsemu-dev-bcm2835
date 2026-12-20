@@ -76,6 +76,8 @@ machine "raspi0" {
   space vcbus { width = 32, unassigned = unassigned }
 
   # -- the core --------------------------------------------------------------
+  # With cpu-arm-aprofile-lift, choose "jit" for portable IR or "jit-host"
+  # for native execution with jit-x86 or jit-arm64 on a supported host.
   param engine = "interp"
   object cpu "cpu.arm" {
     clock  = cpuclk

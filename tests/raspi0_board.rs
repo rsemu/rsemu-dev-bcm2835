@@ -528,3 +528,30 @@ fn seedsigner_os_takes_a_picture_through_picamera() {
     );
     assert!(log.contains(" ffd8ffe0"), "that starts like a JFIF file");
 }
+
+/// The same bare-metal guest uses IRQs, MMIO and DMA on both backends.
+/// Switch engines at a guest instruction boundary using an ordinary snapshot.
+#[cfg(feature = "cpu-arm-aprofile-lift")]
+#[test]
+fn the_arm1176_translated_engine_matches_interpreter_snapshots() {
+    let mut reference = board(BAREMETAL, Some(card()), &[]);
+    let mut expected = Vec::new();
+    run(&mut reference, 2, &mut expected);
+    let mid = reference.machine.state_hash().unwrap();
+    let snapshot = reference.machine.save().unwrap();
+    let mut tail = Vec::new();
+    run(&mut reference, 18, &mut tail);
+    let end = reference.machine.state_hash().unwrap();
+    drop(reference);
+
+    let mut target = board(BAREMETAL, Some(card()), &[("engine", "jit-host")]);
+    let mut observed = Vec::new();
+    run(&mut target, 2, &mut observed);
+    assert_eq!(observed, expected);
+    assert_eq!(target.machine.state_hash().unwrap(), mid);
+    target.machine.load(&snapshot).unwrap();
+    observed.clear();
+    run(&mut target, 18, &mut observed);
+    assert_eq!(observed, tail);
+    assert_eq!(target.machine.state_hash().unwrap(), end);
+}
