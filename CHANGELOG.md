@@ -10,6 +10,22 @@ rsemu 0.0.29. For the history of this code before 0.1.0, see
 [rsemu's changelog](https://github.com/rsemu/rsemu/blob/master/CHANGELOG.md).
 
 ## [Unreleased]
+## [0.2.10](https://github.com/rsemu/rsemu-dev-bcm2835/compare/v0.2.9...v0.2.10) - 2026-12-20
+
+### Added
+
+- *(bcm2835)* offer the optional AArch32 integer SIMD preset
+
+### Fixed
+
+- *(bcm2835)* require the ARM debug ID registers for Pi Zero 2 W boot
+
+### Other
+
+- require the AArch32 SIMD release for Zero 2 W
+- *(bcm2835)* select a serial port in Zero 2 W run examples
+- *(bcm2835)* record the optional SIMD userspace boot limit
+- *(bcm2835)* verify Linux SMP startup on a Zero 2 W SD image
 ## [0.2.9](https://github.com/rsemu/rsemu-dev-bcm2835/compare/v0.2.8...v0.2.9) - 2026-12-20
 
 ### Added
