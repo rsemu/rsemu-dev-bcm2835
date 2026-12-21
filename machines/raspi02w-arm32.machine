@@ -8,9 +8,10 @@
 include "raspi02w.machine"
 
 machine "raspi02w-arm32" extends "raspi02w" {
-  # With cpu-arm-aprofile-neon the optional cortex-a53-a32-simd
-  # preset also implements a subset of integer Advanced SIMD.
-  param cpu-model = "cortex-a53-a32"
+  # The RP3A0's cores have Advanced SIMD and no Cryptographic Extension,
+  # and a userspace built for them uses it without asking. The
+  # cortex-a53-a32 preset is the same core without the vector unit.
+  param cpu-model = "cortex-a53-a32-simd"
   replace object cpu0 "cpu.arm" {
     clock  = cpuclk
     space  = mem

@@ -204,13 +204,12 @@ fn pending_physical_timer_survives_restore_before_local_irq_is_routed() {
     }
 }
 
-/// The same CPU override works on both the bare board and the HAT.
+/// Both the bare board and the HAT have Advanced SIMD by default.
 /// The guest enables CP10/CP11 and FPEXC, doubles 16 bytes in Q0 and
 /// stores the result, then copies one lane through R1 into Q2.
-/// MVFR1 leaves full NEON unadvertised.
-#[cfg(feature = "cpu-arm-aprofile-neon")]
+/// MVFR1 is the Cortex-A53's (DDI 0500, table 11-10).
 #[test]
-fn optional_integer_simd_runs_with_guest_controlled_access() {
+fn advanced_simd_runs_by_default_with_guest_controlled_access() {
     let code: [u32; 15] = [
         0xe3a0_060f, // mov r0,#0xf00000
         0xee01_0f50, // mcr p15,0,r0,c1,c0,2
@@ -236,15 +235,12 @@ fn optional_integer_simd_runs_with_guest_controlled_access() {
         "seedsigner-pi02w",
     ] {
         let entry = catalog.machine(name).unwrap();
-        let options = catalog
-            .build_options()
-            .with_param("cpu-model", "cortex-a53-a32-simd")
-            .with_media(
-                "kernel",
-                code.into_iter()
-                    .flat_map(u32::to_le_bytes)
-                    .collect::<Vec<_>>(),
-            );
+        let options = catalog.build_options().with_media(
+            "kernel",
+            code.into_iter()
+                .flat_map(u32::to_le_bytes)
+                .collect::<Vec<_>>(),
+        );
         let mut machine =
             rsemu_core::machine::build(entry.name, entry.source, catalog.registry(), &options)
                 .unwrap();
@@ -255,6 +251,6 @@ fn optional_integer_simd_runs_with_guest_controlled_access() {
         for offset in [0, 4, 8, 12] {
             assert_eq!(read(&machine, 0x2010 + offset), 0x0042_0042);
         }
-        assert_eq!(read(&machine, 0x2020), 0x0100_0011);
+        assert_eq!(read(&machine, 0x2020), 0x1211_1111);
     }
 }

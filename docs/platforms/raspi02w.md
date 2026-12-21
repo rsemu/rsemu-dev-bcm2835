@@ -21,35 +21,27 @@ of `--console console` when neither serial port needs a terminal.
 The [AArch64 core](https://github.com/rsemu/rsemu-cpu-arm/tree/master/src/a64)
 supports EL1 and EL0. The [AArch32 core](https://github.com/rsemu/rsemu-cpu-arm/tree/master/src/aprofile)
 implements A32 and T32 through ARMv7-A with hardware divide, VFPv3-D32,
-short-descriptor translation and the Generic Timer. AArch32 guests
-requiring LPAE or Advanced SIMD are outside this subset. The machines
-remain in their initial execution state. Neither supports EL2 or EL3.
+short-descriptor translation and the Generic Timer, and the Armv8
+acquire/release and scalar floating-point additions. AArch32 guests
+requiring LPAE are outside this subset. The machines remain in their
+initial execution state. Neither supports EL2 or EL3.
 
-To build the CLI with the integer SIMD subset, run the following in
-the `rsemu` frontend checkout.
-
-```sh
-cargo build --release --no-default-features --features cli,machine-raspi02w,rsemu-dev-bcm2835/cpu-arm-aprofile-neon
-```
-
-With the optional `cpu-arm-aprofile-neon` feature enabled, set
-`cpu-model=cortex-a53-a32-simd` on `raspi02w-arm32` or
-`seedsigner-pi02w` to try a subset of integer Advanced SIMD on all
-four cores. The default CPU stays `cortex-a53-a32`. The optional
-[CPU preset](https://github.com/rsemu/rsemu-cpu-arm#optional-aarch32-integer-simd)
-supports logical operations, integer arithmetic and comparisons, modified
-immediate constants, core and lane transfers, byte table lookups,
-vector extraction and contiguous VLD1/VST1 transfers. Unsupported SIMD instructions
-still trap. A guest requiring full NEON support may fail.
+`raspi02w-arm32` and `seedsigner-pi02w` run the `cortex-a53-a32-simd`
+[CPU preset](https://github.com/rsemu/rsemu-cpu-arm#optional-aarch32-advanced-simd)
+on all four cores: the RP3A0's cores have Advanced SIMD, without the
+Cryptographic Extension, and a userspace built for them uses it without
+probing. `machine-raspi02w-arm32` enables the CPU crate's
+`cpu-arm-aprofile-neon` feature for it. Set `cpu-model=cortex-a53-a32` for
+the same core without the vector unit, on which vector instructions trap.
 
 ```sh
-rsemu run raspi02w-arm32 --console console -p cpu-model=cortex-a53-a32-simd --media kernel=kernel7.img
+rsemu run raspi02w-arm32 --console console -p cpu-model=cortex-a53-a32 --media kernel=kernel7.img
 ```
 
 The SeedSigner OS `pi02w` [boot configuration](https://github.com/SeedSigner/seedsigner-os/blob/e53b517639d04141d18745c8b537d79ea33cb2d1/opt/pi02w/board/boot_config.txt)
 requests `zImage` and its [build configuration](https://github.com/SeedSigner/seedsigner-os/blob/e53b517639d04141d18745c8b537d79ea33cb2d1/configs/pi02w_defconfig)
-targets 32-bit ARM. See [verification](#verification) for the guest's
-userspace requirements. The existing `seedsigner` board uses the original
+targets 32-bit ARM. See [verification](#verification) for how far
+that image runs. The existing `seedsigner` board uses the original
 Zero. These two bare boards have no HAT, Wi-Fi or Bluetooth model.
 
 ## Waveshare HAT
@@ -172,14 +164,20 @@ RSEMU_RASPI02W_IMAGE=/path/to/seedsigner_os.0.8.8.pi02w.img \
   --test seedsigner_pi02w linux_brings_up_all_four_cores -- --ignored --exact
 ```
 
-Continuing past that checkpoint, Linux detects `mmcblk0: p1` and reports
-`Run /init as init process`. On the default preset, the first userspace
-process encounters an unsupported Advanced SIMD instruction and dies
-with `SIGILL`.
+A second opt-in test in the same file,
+`seedsigner_os_draws_its_home_screen_and_follows_the_joystick`, runs the
+image for seventeen guest seconds, a few minutes on four interpreted
+cores. Linux detects `mmcblk0: p1`, runs `/init`, and the application
+draws its logo on the HAT after about eight and a half guest seconds and
+its home screen (Scan, Seeds, Tools, Settings) after about thirteen. The
+test then holds the joystick right and checks that the picture changes.
 
-With `cpu-model=cortex-a53-a32-simd`, the guest executes vector instructions
-and makes two system calls. An instruction fetch in the null page then
-faults. Linux reports the death of `init` with `SIGSEGV`. The cause of
-that fetch remains unknown. Both runs end in a kernel panic before the
-HAT display lights up. The synthetic tests exercise the panel and the SIMD
-subset independently.
+```sh
+RSEMU_RASPI02W_IMAGE=/path/to/seedsigner_os.0.8.8.pi02w.img \
+  cargo test --release --no-default-features --features std,machine-seedsigner-pi02w \
+  --test seedsigner_pi02w seedsigner_os_draws_its_home_screen -- --ignored
+```
+
+With `cpu-model=cortex-a53-a32` the first userspace process executes an
+Advanced SIMD instruction in its dynamic loader and dies with `SIGILL`.
+The camera, and so the Scan screen's preview, is not part of this check.
