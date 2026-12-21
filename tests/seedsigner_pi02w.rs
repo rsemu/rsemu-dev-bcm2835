@@ -1,5 +1,5 @@
 //! An A32 guest draws a pixel on the Waveshare HAT and polls its switches.
-//! A separate opt-in test checks Linux SMP startup on a public SD image.
+//! Separate opt-in tests boot a public SD image to its home screen.
 //! Addresses are the BCM2837 equivalents of tests/seedsigner_board.rs,
 //! commands from Sitronix's ST7789VW datasheet §9.
 #![cfg(all(feature = "machine-seedsigner-pi02w", feature = "std"))]
@@ -99,12 +99,13 @@ fn arm32_guest_drives_spi0_and_reads_all_eight_active_low_switches() {
     }
 }
 
-/// Boot the card's own kernel, DTB and command line on the default CPU.
-/// This checks Linux SMP bring-up only. See docs/platforms/raspi02w.md
-/// for the separate userspace requirements of the pi02w image.
-#[test]
-#[ignore = "requires RSEMU_RASPI02W_IMAGE pointing to SeedSigner OS 0.8.8 pi02w"]
-fn linux_brings_up_all_four_cores() {
+/// The card's own kernel, DTB and command line on the default CPU, with
+/// the HAT's picture and switches.
+fn card() -> (
+    Machine,
+    impl Scanout,
+    std::sync::Arc<rsemu_dev_periph::keypad::Keys>,
+) {
     use rsemu_core::dev::medium;
 
     let path = std::env::var_os("RSEMU_RASPI02W_IMAGE")
@@ -113,19 +114,22 @@ fn linux_brings_up_all_four_cores() {
     let mut catalog = Catalog::new();
     rsemu_dev_bcm2835::register(&mut catalog).unwrap();
     let entry = catalog.machine("seedsigner-pi02w").unwrap();
-    let options = catalog.build_options();
+    let mut options = catalog.build_options();
+    capture::install(&mut options).unwrap();
     medium::install(&options.realize.hosts, "sd", medium::from_bytes(&image)).unwrap();
     drop(image);
-    let mut machine =
+    let machine =
         rsemu_core::machine::build(entry.name, entry.source, catalog.registry(), &options).unwrap();
-    machine
-        .run_until(GlobalTime::from_nanos(1_000_000_000))
+    let screen = capture::take(&options.realize.hosts).unwrap();
+    let keys = rsemu_dev_periph::keypad::keys::get(&options.realize.hosts, "keypad")
+        .unwrap()
         .unwrap();
-    assert_eq!(machine.requested_resets(), 0);
+    (machine, screen, keys)
+}
 
-    // As on the original Pi Zero, this image gives no UART output by
-    // default. Find the first formatted printk record in low SDRAM and
-    // check only known startup messages in its text buffer.
+/// The kernel log, found in low SDRAM. As on the original Pi Zero, this
+/// image gives no UART output by default.
+fn kernel_log(machine: &Machine) -> Vec<u8> {
     let mut low = vec![0; 128 << 20];
     machine
         .space("mem")
@@ -137,15 +141,67 @@ fn linux_brings_up_all_four_cores() {
         .windows(first.len())
         .position(|s| s == first)
         .expect("Linux boot message");
-    let log = &low[start..low.len().min(start + (1 << 18))];
-    let seen = |marker: &str| log.windows(marker.len()).any(|s| s == marker.as_bytes());
-    assert!(!seen("Kernel panic"), "early kernel panic");
+    low[start..low.len().min(start + (1 << 18))].to_vec()
+}
+
+fn seen(log: &[u8], marker: &str) -> bool {
+    log.windows(marker.len()).any(|s| s == marker.as_bytes())
+}
+
+/// This checks Linux SMP bring-up only. See docs/platforms/raspi02w.md
+/// for how far the pi02w image gets.
+#[test]
+#[ignore = "requires RSEMU_RASPI02W_IMAGE pointing to SeedSigner OS 0.8.8 pi02w"]
+fn linux_brings_up_all_four_cores() {
+    let (mut machine, _, _) = card();
+    machine
+        .run_until(GlobalTime::from_nanos(1_000_000_000))
+        .unwrap();
+    assert_eq!(machine.requested_resets(), 0);
+
+    let log = kernel_log(&machine);
+    assert!(!seen(&log, "Kernel panic"), "early kernel panic");
     for marker in [
         "Machine model: Raspberry Pi Zero 2 W",
         "arch_timer: cp15 timer(s) running at 19.20MHz (virt)",
         "smp: Brought up 1 node, 4 CPUs",
         "VFP support",
     ] {
-        assert!(seen(marker), "missing Linux boot message {marker:?}");
+        assert!(seen(&log, marker), "missing Linux boot message {marker:?}");
     }
+}
+
+/// Userspace starts, the application draws its home screen on the HAT and
+/// a joystick press moves the selection. Fifteen guest seconds on four
+/// interpreted cores take a few minutes.
+#[test]
+#[ignore = "requires RSEMU_RASPI02W_IMAGE pointing to SeedSigner OS 0.8.8 pi02w"]
+fn seedsigner_os_draws_its_home_screen_and_follows_the_joystick() {
+    let (mut machine, screen, keys) = card();
+    let at = |machine: &mut Machine, millis: u64| {
+        machine
+            .run_until(GlobalTime::from_nanos(millis * 1_000_000))
+            .unwrap();
+        let mut s = Surface::for_scanout(&screen);
+        screen.capture(&mut s);
+        let s = &s;
+        (0..240)
+            .flat_map(|y| (0..240).map(move |x| s.get(x, y).unwrap()))
+            .collect::<Vec<_>>()
+    };
+    let lit = |picture: &[[u8; 3]]| picture.iter().filter(|p| **p != [0, 0, 0]).count();
+
+    let home = at(&mut machine, 15_000);
+    assert_eq!(machine.requested_resets(), 0);
+    assert!(!seen(&kernel_log(&machine), "Kernel panic"));
+    // The splash logo lights about a quarter of the glass, the four tiles
+    // of the home screen well over half.
+    assert!(lit(&home) > 25_000, "{} pixels lit", lit(&home));
+
+    assert!(keys.press("right", true));
+    at(&mut machine, 15_200);
+    assert!(keys.press("right", false));
+    let moved = at(&mut machine, 17_000);
+    assert!(lit(&moved) > 25_000);
+    assert_ne!(moved, home, "the selection did not move");
 }
