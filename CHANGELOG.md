@@ -10,6 +10,15 @@ rsemu 0.0.29. For the history of this code before 0.1.0, see
 [rsemu's changelog](https://github.com/rsemu/rsemu/blob/master/CHANGELOG.md).
 
 ## [Unreleased]
+## [0.2.11](https://github.com/rsemu/rsemu-dev-bcm2835/compare/v0.2.10...v0.2.11) - 2026-12-21
+
+### Added
+
+- *(bcm2835)* run the AArch32 Zero 2 W on a Cortex-A53 with Advanced SIMD
+
+### Other
+
+- *(bcm2835)* boot SeedSigner OS to its home screen on the Zero 2 W
 ## [0.2.10](https://github.com/rsemu/rsemu-dev-bcm2835/compare/v0.2.9...v0.2.10) - 2026-12-20
 
 ### Added
