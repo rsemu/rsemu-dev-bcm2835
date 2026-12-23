@@ -182,15 +182,48 @@ RSEMU_RASPI02W_IMAGE=/path/to/seedsigner_os.0.8.8.pi02w.img \
   --test seedsigner_pi02w seedsigner_os_draws_its_home_screen -- --ignored
 ```
 
+A third, `seedsigner_os_signs_a_psbt_and_knows_its_addresses`, uses the
+device as a wallet does, with a throwaway seed and transaction the test
+carries as constants. It holds a CompactSeedQR up to the scanner, then a
+PSBT for the seed's native-segwit account as a two-part animated
+`ur:crypto-psbt`, 400 ms a part; steps through the review screens (the
+amounts, the recipient, the change the application recognises as its own)
+and approves. The application answers with an animated QR code of its
+own, which the test reads off the glass part by part and joins: the
+signed PSBT must be the one RFC 6979 and BIP-143 determine for that key,
+a signature checked beforehand on the host against a second BIP-32
+derivation with OpenSSL's ECDSA. It then scans the seed's fourth receive
+address in Tools → Verify address and waits for the green confirmation,
+and opens Tools → Address explorer to read the first two receive
+addresses back as QR codes. The test writes and reads its QR codes itself
+([`tests/qr`](../../tests/qr/mod.rs), [`tests/ur`](../../tests/ur/mod.rs));
+a plain `cargo test` checks those two against each other without an
+image. Some sixty guest seconds, just under ten minutes on a busy host.
+
+```sh
+RSEMU_RASPI02W_IMAGE=/path/to/seedsigner_os.0.8.8.pi02w.img \
+  cargo test --release --no-default-features --features std,machine-seedsigner-pi02w \
+  --test seedsigner_pi02w seedsigner_os_signs -- --ignored
+```
+
 With `cpu-model=cortex-a53-a32` the first userspace process executes an
 Advanced SIMD instruction in its dynamic loader and dies with `SIGILL`.
 
-Driven by hand past that test, the image's whole interface works: Seeds
+Driven by hand past those tests, the image's whole interface works: Seeds
 (a new seed from fifty dice rolls, whose twelve words and fingerprint match
 BIP-39 and BIP-32 computed on the host; the backup check; xpub export as
 a QR code), Tools, Settings (including a change of language), the I/O
 test with its camera capture, and Scan, which decodes a SeedQR held in
-front of the camera and arrives at the same fingerprint.
+front of the camera and arrives at the same fingerprint. Scan takes a
+PSBT as one Base64 QR code, as an animated `ur:crypto-psbt`, as Specter's
+`pMofN` parts and as BBQr (`B$ZP`); all four lead to the same signature.
+
+A new seed from the camera (Tools → New seed) wants fifty preview frames
+that differ from one another before it will take its picture, which a
+sensor's noise gives it and a still scene does not: the counter stays at
+1/50 in front of a fixed picture and at 0/50 in front of none. Change the
+scene as the frames go by and it fills in about seven guest seconds;
+the still it then takes becomes twelve words.
 
 ### Camera
 
