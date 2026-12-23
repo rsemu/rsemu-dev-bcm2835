@@ -10,6 +10,15 @@ rsemu 0.0.29. For the history of this code before 0.1.0, see
 [rsemu's changelog](https://github.com/rsemu/rsemu/blob/master/CHANGELOG.md).
 
 ## [Unreleased]
+## [0.2.12](https://github.com/rsemu/rsemu-dev-bcm2835/compare/v0.2.11...v0.2.12) - 2026-12-23
+
+### Added
+
+- *(bcm2835)* show the camera in SeedSigner OS on the Zero 2 W
+
+### Other
+
+- require the rsemu-cpu-arm release with the Cortex-A53 debug registers
 ## [0.2.11](https://github.com/rsemu/rsemu-dev-bcm2835/compare/v0.2.10...v0.2.11) - 2026-12-21
 
 ### Added
