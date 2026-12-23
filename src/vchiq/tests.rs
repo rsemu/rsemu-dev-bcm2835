@@ -48,7 +48,11 @@ fn bell0(a: &Arm, debug: bool) -> u32 {
 
 /// A device on a fresh RAM, with slot zero as the kernel leaves it.
 fn arm() -> Arm {
-    let dev = Vchiq::new(&Props::new()).expect("valid");
+    arm_with(&Props::new())
+}
+
+fn arm_with(props: &Props) -> Arm {
+    let dev = Vchiq::new(props).expect("valid");
     let space = Arc::new(AddressSpace::new("vcbus", 32));
     space
         .topology()
@@ -342,6 +346,84 @@ fn a_frame_reaches_the_host_through_a_bulk_transfer_with_its_fragments() {
     a.dev.advance_to(200_000);
     assert!(a.recv().is_empty());
     assert_eq!(a.dev.next_event_tick(), Some(300_000));
+}
+
+/// A BCM2837 kernel's fragments are two 64-byte lines: the same transfer,
+/// with the edges where that kernel looks for them.
+#[test]
+fn a_board_with_64_byte_cache_lines_gets_its_edges_in_wider_fragments() {
+    let props = Props::new().with("cache-line-size", 64u64);
+    let mut a = arm_with(&props);
+    let (w, h) = (16u32, 8u32);
+    let rgb: Vec<u8> = (0..w * h)
+        .flat_map(|i| [i as u8, 0x80, 255 - i as u8])
+        .collect();
+    a.dev
+        .shared
+        .scene
+        .show(Some(Image::rgb888(w, h, rgb.clone()).unwrap()));
+    let vc = streaming_camera(&mut a, w, h);
+    a.dev.advance_to(100_000);
+    let replies = a.recv();
+    let len = le(&replies[0].1, 76);
+    // 8 bytes into a page, fragment 1.
+    w32(&a.space, LIST, len);
+    w32(&a.space, LIST + 4, (8 << 16) | (2 + 1));
+    w32(&a.space, LIST + 8, BUF as u32);
+    let mut req = (LIST as u32).to_le_bytes().to_vec();
+    req.extend_from_slice(&len.to_le_bytes());
+    a.send(msgid(MSG_BULK_RX, 1, vc), &req);
+    assert_eq!(a.recv().len(), 1);
+    let frag = FRAGS + 128;
+    let mut head = [0u8; 56];
+    a.space
+        .read_bytes(frag, &mut head, MemAttrs::DEFAULT)
+        .unwrap();
+    assert_eq!(&head[..], &rgb[..56], "the head line's 56 bytes");
+    let tail_len = (8 + len as usize) % 64;
+    let mut tail = vec![0u8; tail_len];
+    a.space
+        .read_bytes(frag + 64, &mut tail, MemAttrs::DEFAULT)
+        .unwrap();
+    assert_eq!(&tail[..], &rgb[rgb.len() - tail_len..]);
+}
+
+#[test]
+fn a_cache_line_is_32_or_64_bytes() {
+    for bad in [0u64, 16, 48, 128] {
+        let props = Props::new().with("cache-line-size", bad);
+        assert!(Vchiq::new(&props).is_err(), "{bad}");
+    }
+}
+
+/// picamera reads a renderer's display region back when a preview starts.
+#[test]
+fn a_renderer_answers_its_display_region() {
+    let mut a = arm();
+    a.handoff();
+    let vc = a.open(b"mmal", 1).unwrap();
+    let mut args = vec![0];
+    let mut name = [0u8; 128];
+    name[..16].copy_from_slice(b"ril.video_render");
+    args.extend(
+        name.chunks(4)
+            .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]])),
+    );
+    args.push(1);
+    let c = a.mmal(vc, mmal::W_COMPONENT_CREATE, &args);
+    let h = le(&c, 28);
+    // The input port (type 2), as picamera asks.
+    let mut get = vec![h, 2, mmal::P_DISPLAYREGION, 84];
+    get.extend_from_slice(&[0; 19]);
+    let r = a.mmal(vc, mmal::W_PORT_PARAMETER_GET, &get);
+    assert_eq!(le(&r, 24), 0);
+    assert_eq!(le(&r, 28), mmal::P_DISPLAYREGION);
+    assert_eq!(le(&r, 32), 84, "the parameter's size");
+    assert_eq!(le(&r, 44), 1, "full screen");
+    assert_eq!(le(&r, 108), 255, "opaque");
+    get[3] = 40;
+    let short = a.mmal(vc, mmal::W_PORT_PARAMETER_GET, &get);
+    assert_ne!(le(&short, 24), 0, "a shorter structure is refused");
 }
 
 #[test]

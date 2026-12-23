@@ -58,6 +58,9 @@ pub(super) const P_CAMERA_INFO: u32 = 0x1001c;
 pub(super) const P_CAMERA_SETTINGS: u32 = 0x10045;
 pub(super) const P_FPS_RANGE: u32 = 0x1003e;
 pub(super) const P_JPEG_Q_FACTOR: u32 = 0x10019;
+/// `MMAL_PARAMETER_DISPLAYREGION`, the first of the video group
+/// (`mmal_parameters_video.h`).
+pub(super) const P_DISPLAYREGION: u32 = 0x20000;
 
 fn le(b: &[u8], at: usize) -> u32 {
     b.get(at..at + 4)
@@ -667,6 +670,19 @@ fn default_param(kind: Option<Kind>, id: u32, size: usize) -> Option<Vec<u8>> {
             }
         }
         P_ZERO_COPY | P_CAPTURE => put(&mut v, 0),
+        // `MMAL_DISPLAYREGION_T` of a renderer nobody has configured:
+        // picamera reads it back when a preview starts and gives up on the
+        // camera if it cannot. Nothing set, display 0, full screen, no
+        // transform, empty rectangles, layer 0, opaque -- there is no display
+        // behind it here, so these are only self-consistent, not a firmware's.
+        P_DISPLAYREGION if kind == Some(Kind::Sink) => {
+            if size < 84 {
+                return None;
+            }
+            for x in [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255] {
+                put(&mut v, x);
+            }
+        }
         // Any other camera parameter a client reads before it has set one —
         // picamera probes the annotation structure's revision this way —
         // reads as zeros of the size asked for: the feature off, the

@@ -135,7 +135,7 @@ the VideoCore program is not ours to run.
 | `ril.video_splitter` | each enabled output gets the frame in its own encoding and size |
 | `ril.resize`, `ril.isp` | as the splitter, one output |
 | `ril.image_encode` | baseline JFIF, YCbCr 4:4:4, the T.81 Annex K tables scaled by `JPEG_Q_FACTOR` ([`jpeg.rs`](../../src/vchiq/jpeg.rs)); a scene that *is* a JPEG passes through as it is |
-| `ril.video_encode`, `ril.video_render`, `null_sink` | accept and discard |
+| `ril.video_encode`, `ril.video_render`, `null_sink` | accept and discard; a renderer answers `MMAL_PARAMETER_DISPLAYREGION` with a full-screen, opaque region on display 0 until one is set |
 
 Raw encodings delivered: I420, RGB24, BGR24, RGBA, BGRA, at the port's crop
 size, the scene scaled nearest-neighbour; rows are padded to 16 pixels (32

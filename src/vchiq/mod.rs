@@ -137,10 +137,15 @@
 //! receive* with a page list it built for the buffer: the length, a type and
 //! the offset into the first page (16 bits each), then one word per run of
 //! pages, the run's first page address with the run length less one in the
-//! low 12 bits. Type 2 and up says the buffer's edges are not on 32-byte
-//! cache lines: the partial line at the start goes to bytes 0–31, and the one
-//! at the end to bytes 32–63, of fragment `type − 2` in the area slot zero
-//! names (64 bytes each), and the kernel copies them into place itself. The
+//! low 12 bits. Type 2 and up says the buffer's edges are not on cache
+//! lines: the partial line at the start goes to the first line, and the one
+//! at the end to the second, of fragment `type − 2` in the area slot zero
+//! names (two lines each), and the kernel copies them into place itself.
+//! The line is the kernel driver's, not the processor's: 32 bytes on the
+//! SeedSigner OS pi0 kernel, and 64 on its pi02w kernel, whose device tree
+//! names the node `brcm,bcm2836-vchiq` -- seen in the free fragments it
+//! leaves chained 128 bytes apart where the pi0 kernel's are 64 apart. The
+//! `cache-line-size` property says which, and a board sets it with its SoC. The
 //! VideoCore writes the data and answers *bulk receive done* with the count.
 //! Bulk transfers of one service are matched in order: the MMAL worker queues
 //! the payload behind the `BUFFER_TO_HOST` message that announces it.
@@ -240,9 +245,9 @@ const QUEUE_LEN: u32 = 64;
 /// An event: armed, then fired.
 const EV_ARMED: u64 = 0;
 const EV_FIRED: u64 = 4;
-/// A fragment: two 32-byte cache lines.
-const FRAGMENT: u64 = 64;
-const CACHE_LINE: u32 = 32;
+/// The cache line the kernel aligns a bulk transfer's edges to unless the
+/// board says otherwise: a BCM2835's 32 bytes.
+const DEFAULT_CACHE_LINE: u32 = 32;
 
 /// Message types (`msgid >> 24`).
 const MSG_PADDING: u32 = 0;
@@ -309,6 +314,8 @@ struct Out {
 #[derive(Debug, Default)]
 struct Core {
     clock_hz: u64,
+    /// The `cache-line-size` property: a fragment is two of these.
+    cache_line: u32,
     /// Slot zero's bus address; zero until the hand-off.
     base: u64,
     /// Bytes this side has written into its stream.
@@ -355,9 +362,10 @@ impl Mem {
 }
 
 impl Core {
-    fn new(clock_hz: u64) -> Core {
+    fn new(clock_hz: u64, cache_line: u32) -> Core {
         Core {
             clock_hz,
+            cache_line,
             next_port: 1,
             next_frame: NEVER,
             ..Core::default()
@@ -377,7 +385,7 @@ impl Core {
             return 1;
         }
         let (clock_hz, tick) = (self.clock_hz, self.tick);
-        *self = Core::new(clock_hz);
+        *self = Core::new(clock_hz, self.cache_line);
         self.tick = tick;
         self.base = base;
         let m = base + MASTER;
@@ -587,11 +595,13 @@ impl Core {
             done += len;
         }
         if ty >= 2 {
-            let frag = u64::from(mem.rd(self.base + SZ_FRAGMENTS)) + u64::from(ty - 2) * FRAGMENT;
-            let head = (((CACHE_LINE - (offset % CACHE_LINE)) % CACHE_LINE) as usize).min(n);
-            let tail = ((offset as usize + n) % CACHE_LINE as usize).min(n - head);
+            let line = self.cache_line;
+            let frag = u64::from(mem.rd(self.base + SZ_FRAGMENTS))
+                + u64::from(ty - 2) * 2 * u64::from(line);
+            let head = (((line - (offset % line)) % line) as usize).min(n);
+            let tail = ((offset as usize + n) % line as usize).min(n - head);
             mem.write(frag, &data[..head]);
-            mem.write(frag + u64::from(CACHE_LINE), &data[n - tail..n]);
+            mem.write(frag + u64::from(line), &data[n - tail..n]);
         }
         n as u32
     }
@@ -711,10 +721,10 @@ impl Core {
         Ok(())
     }
 
-    fn load<'a, R: Source<'a> + ?Sized>(r: &mut R, clock_hz: u64) -> Result<Core> {
+    fn load<'a, R: Source<'a> + ?Sized>(r: &mut R, clock_hz: u64, cache_line: u32) -> Result<Core> {
         let bad =
             |what: &str| Error::State(alloc::format!("bcm2835.vchiq: a saved {what} out of range"));
-        let mut c = Core::new(clock_hz);
+        let mut c = Core::new(clock_hz, cache_line);
         c.base = r.read_u64()?;
         c.vc_tx = r.read_u32()?;
         c.arm_rx = r.read_u32()?;
@@ -938,10 +948,15 @@ impl Vchiq {
         let mut r = props.reader();
         let scene_name = String::from(r.or_str("scene", DEFAULT_SCENE)?);
         let clock_hz = r.or_range("clock-hz", 1_000_000u64, 1_000..=1_000_000_000)?;
+        let cache_line = r.or_range("cache-line-size", u64::from(DEFAULT_CACHE_LINE), 32..=64)?;
+        if !cache_line.is_power_of_two() {
+            return Err(Error::Property(String::from("cache-line-size is 32 or 64")));
+        }
+        let cache_line = cache_line as u32;
         r.finish()?;
         let scene = scene::attach(props, &scene_name)?;
         let shared = Arc::new(VideoCore {
-            core: Mutex::with_rank(LockRank::DEVICE, Core::new(clock_hz)),
+            core: Mutex::with_rank(LockRank::DEVICE, Core::new(clock_hz, cache_line)),
             bell0: Mutex::with_rank(LockRank::LEAF, 0),
             bus: Mutex::with_rank(LockRank::LEAF, None),
             irq: Mutex::with_rank(LockRank::LEAF, None),
@@ -1000,6 +1015,12 @@ pub static CLASS: DeviceClass = DeviceClass {
             required: false,
             summary: "the rate of the device's clock, which frames are timed in (default 1 MHz)",
         },
+        PropertySpec {
+            name: "cache-line-size",
+            kind: ValueKind::Uint,
+            required: false,
+            summary: "the cache line the kernel's VCHIQ driver aligns bulk transfers to: 32 on a BCM2835 (default), 64 on a BCM2836 or BCM2837",
+        },
     ],
     construct: |props| Ok(Box::new(Vchiq::new(props)?)),
 };
@@ -1019,7 +1040,7 @@ impl Device for Vchiq {
         {
             let mut c = self.shared.core.lock();
             let tick = c.tick;
-            *c = Core::new(c.clock_hz);
+            *c = Core::new(c.clock_hz, c.cache_line);
             c.tick = tick;
             self.shared.publish(&c);
         }
@@ -1072,8 +1093,11 @@ impl Device for Vchiq {
 
     fn load(&self, r: &mut ChunkReader<'_>) -> Result<()> {
         let bell0 = r.read_u32()?;
-        let clock_hz = self.shared.core.lock().clock_hz;
-        let core = Core::load(r, clock_hz)?;
+        let (clock_hz, cache_line) = {
+            let c = self.shared.core.lock();
+            (c.clock_hz, c.cache_line)
+        };
+        let core = Core::load(r, clock_hz, cache_line)?;
         let image = if r.read_bool()? {
             Some(Arc::new(Image::decode(r.read_bytes()?)?))
         } else {
@@ -1150,6 +1174,7 @@ pub fn schema() -> rsemu_core::machine::validate::ClassSchema {
     ClassSchema::new(CLASS_NAME)
         .prop(PropSchema::new("scene", ValueKind::Str))
         .prop(PropSchema::new("clock-hz", ValueKind::Uint).range(1_000, 1_000_000_000))
+        .prop(PropSchema::new("cache-line-size", ValueKind::Uint).range(32, 64))
         .region("")
         .region("regs")
         .port(IRQ_PIN, PortDir::Out)

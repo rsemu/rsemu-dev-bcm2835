@@ -101,7 +101,11 @@ machine "raspi02w" {
   # hands it the slot memory through the mailbox (`vchiq` above); it works in
   # bus addresses, so it masters `vcbus`. The picture in front of the lens is
   # the host scene `camera`; frames are timed on the system timer's 1 MHz.
-  object vchiq "bcm2835.vchiq" { clock = stclk, space = vcbus, scene = "camera" }
+  # A BCM2837 kernel aligns bulk transfers to 64-byte cache lines.
+  object vchiq "bcm2835.vchiq" {
+    clock = stclk, space = vcbus, scene = "camera"
+    cache-line-size = 64
+  }
   object pm  "bcm2835.pm"  { clock = wdogclk }
   object cm  "bcm2835.cm"  { }
   object rng "bcm2835.rng" { seed = seed }

@@ -100,11 +100,12 @@ fn arm32_guest_drives_spi0_and_reads_all_eight_active_low_switches() {
 }
 
 /// The card's own kernel, DTB and command line on the default CPU, with
-/// the HAT's picture and switches.
+/// the HAT's picture and switches and the scene in front of the camera.
 fn card() -> (
     Machine,
     impl Scanout,
     std::sync::Arc<rsemu_dev_periph::keypad::Keys>,
+    std::sync::Arc<rsemu_dev_periph::camera::scene::Scene>,
 ) {
     use rsemu_core::dev::medium;
 
@@ -124,7 +125,9 @@ fn card() -> (
     let keys = rsemu_dev_periph::keypad::keys::get(&options.realize.hosts, "keypad")
         .unwrap()
         .unwrap();
-    (machine, screen, keys)
+    let scene = rsemu_dev_periph::camera::scene::open(&options.realize.hosts, "camera")
+        .expect("the camera's scene");
+    (machine, screen, keys, scene)
 }
 
 /// The kernel log, found in low SDRAM. As on the original Pi Zero, this
@@ -153,7 +156,7 @@ fn seen(log: &[u8], marker: &str) -> bool {
 #[test]
 #[ignore = "requires RSEMU_RASPI02W_IMAGE pointing to SeedSigner OS 0.8.8 pi02w"]
 fn linux_brings_up_all_four_cores() {
-    let (mut machine, _, _) = card();
+    let (mut machine, _, _, _) = card();
     machine
         .run_until(GlobalTime::from_nanos(1_000_000_000))
         .unwrap();
@@ -171,13 +174,14 @@ fn linux_brings_up_all_four_cores() {
     }
 }
 
-/// Userspace starts, the application draws its home screen on the HAT and
-/// a joystick press moves the selection. Fifteen guest seconds on four
-/// interpreted cores take a few minutes.
+/// Userspace starts, the application draws its home screen on the HAT, a
+/// joystick press moves the selection, and the scanner shows what the camera
+/// sees: a field of pure green, through picamera, VCHIQ and MMAL. Some
+/// twenty guest seconds on four interpreted cores take several minutes.
 #[test]
 #[ignore = "requires RSEMU_RASPI02W_IMAGE pointing to SeedSigner OS 0.8.8 pi02w"]
 fn seedsigner_os_draws_its_home_screen_and_follows_the_joystick() {
-    let (mut machine, screen, keys) = card();
+    let (mut machine, screen, keys, scene) = card();
     let at = |machine: &mut Machine, millis: u64| {
         machine
             .run_until(GlobalTime::from_nanos(millis * 1_000_000))
@@ -193,7 +197,18 @@ fn seedsigner_os_draws_its_home_screen_and_follows_the_joystick() {
 
     let home = at(&mut machine, 15_000);
     assert_eq!(machine.requested_resets(), 0);
-    assert!(!seen(&kernel_log(&machine), "Kernel panic"));
+    let log = kernel_log(&machine);
+    assert!(!seen(&log, "Kernel panic"));
+    // The kernel's probe of the CP14 debug registers finds an ARMv8 debug
+    // architecture with the Cortex-A53's six breakpoints and four watchpoints.
+    assert!(
+        seen(
+            &log,
+            "hw-breakpoint: found 5 (+1 reserved) breakpoint and 4 watchpoint registers."
+        ),
+        "the debug architecture was not identified"
+    );
+    assert!(!seen(&log, "undefined instruction"));
     // The splash logo lights about a quarter of the glass, the four tiles
     // of the home screen well over half.
     assert!(lit(&home) > 25_000, "{} pixels lit", lit(&home));
@@ -204,4 +219,32 @@ fn seedsigner_os_draws_its_home_screen_and_follows_the_joystick() {
     let moved = at(&mut machine, 17_000);
     assert!(lit(&moved) > 25_000);
     assert_ne!(moved, home, "the selection did not move");
+
+    // Back to Scan, and in.
+    let (w, h) = (64u32, 48u32);
+    let green = (0..w * h).flat_map(|_| [0u8, 255, 0]).collect();
+    scene.show(Some(
+        rsemu_dev_periph::camera::Image::rgb888(w, h, green).expect("a picture"),
+    ));
+    let mut now = 17_000;
+    for key in ["left", "press"] {
+        assert!(keys.press(key, true));
+        at(&mut machine, now + 200);
+        assert!(keys.press(key, false));
+        now += 1_000;
+        at(&mut machine, now);
+    }
+    let mut greens = 0;
+    while greens <= 10_000 && now < 30_000 {
+        now += 500;
+        greens = at(&mut machine, now)
+            .iter()
+            .filter(|p| p[1] > 200 && p[0] < 60 && p[2] < 60)
+            .count();
+    }
+    assert!(
+        greens > 10_000,
+        "the scanner shows no camera picture ({greens} green pixels)"
+    );
+    assert_eq!(machine.requested_resets(), 0);
 }

@@ -52,8 +52,8 @@ rsemu run seedsigner-pi02w --console console --drive sd=card.img --window
 ```
 
 On the SeedSigner OS 0.8.8 `pi02w` image, Linux starts all four cores,
-runs `/init`, and the application draws its home screen on the HAT display
-and follows the joystick. See the [boot tests](docs/platforms/raspi02w.md#verification).
+runs `/init`, and the application draws its home screen on the HAT display,
+follows the joystick and shows the camera's picture in its scanner. See the [boot tests](docs/platforms/raspi02w.md#verification).
 
 The default features are `std` and `dev-bcm2835`. See [Cargo.toml](Cargo.toml)
 for the full feature list. For a `no_std` build with `alloc`, set

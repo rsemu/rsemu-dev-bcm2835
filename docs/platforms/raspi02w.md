@@ -166,11 +166,15 @@ RSEMU_RASPI02W_IMAGE=/path/to/seedsigner_os.0.8.8.pi02w.img \
 
 A second opt-in test in the same file,
 `seedsigner_os_draws_its_home_screen_and_follows_the_joystick`, runs the
-image for seventeen guest seconds, a few minutes on four interpreted
+image for some twenty guest seconds, a few minutes on four interpreted
 cores. Linux detects `mmcblk0: p1`, runs `/init`, and the application
 draws its logo on the HAT after about eight and a half guest seconds and
 its home screen (Scan, Seeds, Tools, Settings) after about thirteen. The
-test then holds the joystick right and checks that the picture changes.
+test checks that the kernel identified the debug architecture
+(`hw-breakpoint: found 5 (+1 reserved) breakpoint and 4 watchpoint
+registers.`), holds the joystick right and checks that the picture
+changes, then goes back to Scan, opens it, and waits for the scanner's
+preview to show the green field it put in front of the camera.
 
 ```sh
 RSEMU_RASPI02W_IMAGE=/path/to/seedsigner_os.0.8.8.pi02w.img \
@@ -180,4 +184,24 @@ RSEMU_RASPI02W_IMAGE=/path/to/seedsigner_os.0.8.8.pi02w.img \
 
 With `cpu-model=cortex-a53-a32` the first userspace process executes an
 Advanced SIMD instruction in its dynamic loader and dies with `SIGILL`.
-The camera, and so the Scan screen's preview, is not part of this check.
+
+Driven by hand past that test, the image's whole interface works: Seeds
+(a new seed from fifty dice rolls, whose twelve words and fingerprint match
+BIP-39 and BIP-32 computed on the host; the backup check; xpub export as
+a QR code), Tools, Settings (including a change of language), the I/O
+test with its camera capture, and Scan, which decodes a SeedQR held in
+front of the camera and arrives at the same fingerprint.
+
+### Camera
+
+This image uses the same camera stack as the Zero's: picamera over the
+kernel's VCHIQ driver to the firmware's MMAL service, for which
+[`bcm2835.vchiq`](../../src/vchiq/mod.rs) stands in
+([raspi0.md](raspi0.md)). Two things differ on this board. The kernel's
+VCHIQ driver, bound here to `brcm,bcm2836-vchiq`, aligns a bulk transfer's
+edges to 64-byte cache lines where the Zero's uses 32, so the machine sets
+the device's `cache-line-size` to 64; with 32 every frame arrived with its
+first and last partial line in the wrong place and the application showed
+a black preview. And this application's I/O test starts a preview, for
+which picamera reads `MMAL_PARAMETER_DISPLAYREGION` back from
+`ril.video_render`; the device answers it.
